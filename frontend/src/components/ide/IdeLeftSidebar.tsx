@@ -1,36 +1,46 @@
 import { useMemo, useState } from 'react';
-import { Files, FolderTree, Search } from 'lucide-react';
+import { Files, FolderTree, GitBranch, History, Search } from 'lucide-react';
 import { buildFilePath } from '../../lib/codeUtils';
 import type { FileNodeType, ProjectFileNode } from '../../types/api';
+import { SourceControlPanel } from '../github/SourceControlPanel';
 import { FileExplorer } from '../project/FileExplorer';
 import { FileIcon } from '../project/FileIcon';
+import { VersionHistoryPanel } from '../version/VersionHistoryPanel';
 
-export type LeftSidebarTab = 'explorer' | 'search' | 'files';
+export type LeftSidebarTab = 'explorer' | 'search' | 'files' | 'git' | 'versions';
 
 interface IdeLeftSidebarProps {
   activeTab: LeftSidebarTab;
   onTabChange: (tab: LeftSidebarTab) => void;
+  projectId?: string;
   files: ProjectFileNode[];
   draftContents: Record<string, string>;
+  versionRefreshKey?: number;
+  onVersionRestored?: (versionNumber: number) => void | Promise<void>;
   selectedFileId: string | null;
   canEdit: boolean;
   onSelectFile: (fileId: string, line?: number) => void;
   onCreateNode: (parentId: string | null, nodeType: FileNodeType, name: string) => Promise<void>;
   onRenameNode: (fileId: string, name: string) => Promise<void>;
   onDeleteNode: (node: ProjectFileNode) => Promise<void>;
+  onLogEvent?: (level: 'info' | 'success' | 'error', message: string) => void;
 }
 
 export function IdeLeftSidebar({
   activeTab,
   onTabChange,
+  projectId,
   files,
   draftContents,
+  versionRefreshKey,
+  onVersionRestored,
   selectedFileId,
   canEdit,
   onSelectFile,
   onCreateNode,
   onRenameNode,
   onDeleteNode,
+  onLogEvent,
 }: IdeLeftSidebarProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -91,6 +101,8 @@ export function IdeLeftSidebar({
             { id: 'explorer', label: 'Explorer', icon: FolderTree },
             { id: 'search', label: 'Search', icon: Search },
             { id: 'files', label: 'Files', icon: Files },
+            { id: 'git', label: 'Git', icon: GitBranch },
+            { id: 'versions', label: 'History', icon: History },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -100,14 +112,14 @@ export function IdeLeftSidebar({
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded py-1.5 text-[11px] font-medium transition-colors ${
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-1 py-1 text-[10px] font-medium transition-colors ${
                 active
                   ? 'bg-panel text-content-primary'
                   : 'text-content-secondary hover:text-content-primary'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? 'text-accent-primary' : ''}`} />
-              <span>{tab.label}</span>
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-accent-primary' : ''}`} />
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -218,6 +230,26 @@ export function IdeLeftSidebar({
               );
             })}
           </div>
+        )}
+
+        {activeTab === 'git' && projectId && (
+          <SourceControlPanel
+            projectId={projectId}
+            files={files}
+            draftContents={draftContents}
+            canEdit={canEdit}
+            onLogEvent={onLogEvent}
+          />
+        )}
+
+        {activeTab === 'versions' && (
+          <VersionHistoryPanel
+            projectId={projectId ?? null}
+            canEdit={canEdit}
+            refreshKey={versionRefreshKey}
+            onVersionRestored={onVersionRestored}
+            onLogEvent={onLogEvent ? (msg) => onLogEvent('info', msg) : undefined}
+          />
         )}
       </div>
     </aside>

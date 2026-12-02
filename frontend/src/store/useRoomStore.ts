@@ -16,6 +16,7 @@ import {
 import { getRoomWebSocketUrl } from '../lib/collaboration';
 import type {
   AddRoomMemberPayload,
+  CallParticipant,
   ChatMessage,
   CreateInvitationPayload,
   CreateRoomPayload,
@@ -28,7 +29,16 @@ import type {
   RoomWsStatus,
   TypingUser,
 } from '../types/api';
+import type { RtcSignalMessage } from '../lib/rtc/RtcTransport';
 import { useAuthStore } from './useAuthStore';
+
+export interface VersionRestoredEvent {
+  type: 'VERSION_RESTORED';
+  roomId: string;
+  projectId: string;
+  versionNumber: number;
+  restoredByUsername: string;
+}
 
 interface RoomState {
   rooms: RoomSummary[];
@@ -37,6 +47,7 @@ interface RoomState {
   invitations: RoomInvitation[];
   messages: ChatMessage[];
   typingUsers: TypingUser[];
+  callParticipants: CallParticipant[];
   wsStatus: RoomWsStatus;
   loading: boolean;
   error: string | null;
@@ -60,6 +71,9 @@ interface RoomState {
   disconnectRoomSocket: () => void;
   sendChatMessage: (roomId: string, content: string) => Promise<void>;
   sendTyping: (typing: boolean) => void;
+  sendRoomWsFrame: (payload: Record<string, unknown>) => boolean;
+  registerRtcListener: (listener: (signal: RtcSignalMessage) => void) => () => void;
+  registerVersionListener: (listener: (event: VersionRestoredEvent) => void) => () => void;
   clearActiveRoom: () => void;
   clearError: () => void;
 }
@@ -69,6 +83,28 @@ let socketRoomId: string | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let shouldReconnect = false;
 const typingExpiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const rtcListeners = new Set<(signal: RtcSignalMessage) => void>();
+const versionListeners = new Set<(event: VersionRestoredEvent) => void>();
+
+function notifyRtcListeners(signal: RtcSignalMessage) {
+  rtcListeners.forEach((listener) => {
+    try {
+      listener(signal);
+    } catch {
+      // Protect socket handler from subscriber errors
+    }
+  });
+}
+
+function notifyVersionListeners(event: VersionRestoredEvent) {
+  versionListeners.forEach((listener) => {
+    try {
+      listener(event);
+    } catch {
+      // Protect socket handler from subscriber errors
+    }
+  });
+}
 
 function clearSocketTimers() {
   if (reconnectTimer) {
@@ -93,6 +129,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   invitations: [],
   messages: [],
   typingUsers: [],
+  callParticipants: [],
   wsStatus: 'disconnected',
   loading: false,
   error: null,
@@ -251,6 +288,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       ws.onopen = () => {
         if (activeSocket !== ws) return;
         set({ wsStatus: 'connected' });
+        notifyRtcListeners({ type: 'WS_RECONNECTED', roomId });
       };
 
       ws.onmessage = (event) => {
@@ -377,8 +415,43 @@ export const useRoomStore = create<RoomState>((set, get) => ({
                 : null,
               participants: state.participants.map((p) => ({ ...p, online: false })),
               typingUsers: [],
+              callParticipants: [],
               closedReason: 'This coding room has been closed by the owner.',
             }));
+          } else if (type === 'CALL_STATE') {
+            const list = Array.isArray(payload.participants)
+              ? (payload.participants as CallParticipant[])
+              : [];
+            set({ callParticipants: list });
+            notifyRtcListeners(payload as unknown as RtcSignalMessage);
+          } else if (type === 'CALL_PEER_JOINED') {
+            const list = Array.isArray(payload.participants)
+              ? (payload.participants as CallParticipant[])
+              : [];
+            set({ callParticipants: list });
+            notifyRtcListeners(payload as unknown as RtcSignalMessage);
+          } else if (type === 'CALL_PEER_LEFT') {
+            const list = Array.isArray(payload.participants)
+              ? (payload.participants as CallParticipant[])
+              : [];
+            set({ callParticipants: list });
+            notifyRtcListeners(payload as unknown as RtcSignalMessage);
+          } else if (type === 'CALL_MEDIA_STATE' && payload.participant) {
+            const updated = payload.participant as CallParticipant;
+            set((state) => ({
+              callParticipants: state.callParticipants.map((p) =>
+                p.userId === updated.userId ? updated : p,
+              ),
+            }));
+            notifyRtcListeners(payload as unknown as RtcSignalMessage);
+          } else if (
+            type === 'RTC_OFFER' ||
+            type === 'RTC_ANSWER' ||
+            type === 'RTC_ICE_CANDIDATE'
+          ) {
+            notifyRtcListeners(payload as unknown as RtcSignalMessage);
+          } else if (type === 'VERSION_RESTORED') {
+            notifyVersionListeners(payload as unknown as VersionRestoredEvent);
           }
         } catch {
           // Ignore malformed WS frames
@@ -446,6 +519,28 @@ export const useRoomStore = create<RoomState>((set, get) => ({
     }
   },
 
+  sendRoomWsFrame: (payload) => {
+    if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
+      activeSocket.send(JSON.stringify(payload));
+      return true;
+    }
+    return false;
+  },
+
+  registerRtcListener: (listener) => {
+    rtcListeners.add(listener);
+    return () => {
+      rtcListeners.delete(listener);
+    };
+  },
+
+  registerVersionListener: (listener) => {
+    versionListeners.add(listener);
+    return () => {
+      versionListeners.delete(listener);
+    };
+  },
+
   clearActiveRoom: () => {
     get().disconnectRoomSocket();
     set({
@@ -454,6 +549,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       invitations: [],
       messages: [],
       typingUsers: [],
+      callParticipants: [],
       closedReason: null,
       error: null,
     });

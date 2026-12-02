@@ -37,4 +37,6 @@ public interface CodingRoomRepository extends JpaRepository<CodingRoom, UUID> {
     List<CodingRoom> findAllAccessibleByUserId(@Param("userId") UUID userId);
 
     boolean existsByRoomCodeIgnoreCase(String roomCode);
+
+    List<CodingRoom> findByProjectId(UUID projectId);
 }

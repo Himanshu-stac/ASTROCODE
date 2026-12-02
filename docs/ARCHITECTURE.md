@@ -124,3 +124,37 @@ DEVSYNC/
    - Incoming Yjs updates are buffered per active room and flushed in a **2,000 ms debounced batch** (or immediately when the last session leaves) as a single packed `BYTEA` row in `document_updates` (`V4__collaboration_document_updates.sql`), avoiding per-keystroke database writes.
    - Initial file seeding uses `POST /api/documents/{fileId}/seed-claim` with an atomic server-side lock so concurrent openers never duplicate starter content.
    - Explicit/auto-saves invoke `POST /api/documents/{fileId}/compact` with `Y.encodeStateAsUpdate(doc)` to replace accumulated batches with a single compacted snapshot and update `project_files.content`.
+
+## 6. Real-Time Audio/Video & SFU Scaling Architecture (Phase 8)
+1. **Strict Separation of Signaling vs. Media**:
+   - **Signaling Plane (WebSocket)**: Room-authorized JSON control frames (`CALL_JOIN`, `CALL_LEAVE`, `CALL_MEDIA_STATE`, `RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`) travel over `/ws/rooms/{roomId}` through `RoomWebSocketHandler` -> `RtcSignalingService`. Every signal validates active `RoomMember` status for both sender and target recipient.
+   - **Media Plane (WebRTC)**: Audio, video, and screen-share tracks flow directly over peer `RTCPeerConnection` ICE/DTLS/SRTP transports configured with backend-supplied STUN/TURN `iceServers` (`GET /api/rooms/{roomId}/rtc/config`), never through Spring Boot WebSockets.
+2. **SFU Readiness (`MediaTransportAdapter` -> LiveKit)**:
+   - Frontend peer orchestration is isolated behind `MediaTransportAdapter` (`frontend/src/lib/rtc/RtcTransport.ts`). `MeshWebRtcTransport` handles 1:1 and small group calls cleanly (polite-peer glare handling, ICE candidate queuing, `replaceTrack` for screen sharing, and automatic ICE restart on `disconnected`/`failed`).
+   - Backend exposes `WEBRTC_MODE` (`mesh` | `livekit`), `WEBRTC_MAX_MESH_PARTICIPANTS` (default `6`), and `LIVEKIT_URL`. When active call occupancy exceeds the mesh threshold or `mode=livekit`, the UI surfaces an SFU scaling indicator and an SFU adapter implementing `MediaTransportAdapter` can be swapped in without changing `MeetingStage` or `RoomWorkspacePage`.
+
+## 7. Backend-Mediated AI Coding Assistant Architecture (Phase 9)
+1. **Provider Abstraction (`LLMProvider`)**:
+   - `AIService` routes prompts and IDE context exclusively on the server through configurable `LLMProvider` beans (`mock` local analyzer, `openai` / OpenAI-compatible `/v1/chat/completions`, `gemini` `:generateContent`, and `anthropic` `/v1/messages`).
+   - Provider API credentials (`AI_API_KEY`, `AI_API_URL`, `AI_PROVIDER`, `AI_MODEL`) remain strictly in backend environment variables and are never returned to the browser.
+2. **Privacy & Context Minimization**:
+   - Requests pass only the active file basename (`PromptBuilder.sanitizeFileName`), language key, selected code (or bounded active-file snippet), optional compiler/execution error, and the last 6 conversation turns — never project metadata, collaborator identities, tokens, or unrelated files.
+3. **Abuse Protection & Persistence**:
+   - `AIService` enforces byte limits (`AI_MAX_CODE_BYTES`, `AI_MAX_PROMPT_BYTES`) and per-user sliding-window rate limits (`AI_RATE_LIMIT_PER_MIN`, `429 Too Many Requests`), while translating upstream `401`/`403`/network failures into sanitized `503 Service Unavailable` / `504 Gateway Timeout` errors and persisting conversations/messages in PostgreSQL (`V7__ai_conversations_and_messages.sql`).
+
+## 8. GitHub OAuth & Repository Integration Architecture (Phase 10)
+1. **OAuth 2.0 CSRF & Server-Side Secret Protection**:
+   - `GitHubOAuthService` issues single-use cryptographic `state` tokens bound to the authenticated `userId` (`10m` TTL) via `GET /api/github/oauth/authorize-url` and validates `userId` + `state` before exchanging `code` (`client_secret` strictly on Spring Boot).
+   - OAuth access tokens are encrypted with `AES/GCM/NoPadding` (`GitHubTokenCryptoService`) in `github_connections` (`V8__github_integration.sql`) and are never returned to the browser.
+2. **Repository Import, Branching & Atomic Git Push**:
+   - `GitHubService` + `GitHubApiClient` list repositories, branches, recursive trees, file previews, and commit histories via GitHub REST v3, import repositories into `Project` / `ProjectFile` / `ProjectGitHubLink`, and push commits atomically through the Git Data API (`blobs` -> `trees` -> `commits` -> `PATCH /git/refs/heads/{branch}`).
+   - Upstream HTTP `401` marks the connection `REVOKED` (`Propagation.REQUIRES_NEW`) and returns `401` prompting reconnection without simulating fake success.
+
+## 9. Project Version History & Collaborator Restore Synchronization (Phase 11)
+1. **Periodic Full Snapshots & Incremental File Deltas (`V9__project_version_history.sql`)**:
+   - `VersionService` persists immutable `VersionSnapshot` rows (`version_snapshots`) and per-file delta records (`version_snapshot_files`) under per-project synchronization locks.
+   - Instead of capturing a snapshot on every keystroke, the IDE debounces auto-checkpoints (`20s` frontend debounce + `15s` backend `AUTO_CHECKPOINT` debounce), while full snapshots are persisted every `5` versions (`FULL_SNAPSHOT_INTERVAL = 5`: `v1`, `v6`, `v11`, ...) and intermediate versions store changed files (`ADDED`, `MODIFIED`, `DELETED`).
+   - Reconstruction replays from the nearest preceding full snapshot forward; `TextDiffUtils` computes line-level LCS diffs (`CONTEXT`, `ADDED`, `REMOVED`) between any two snapshots or against the live workspace.
+2. **Authorized Restore & Real-Time CRDT / Room Re-Sync**:
+   - `VersionService.restoreVersion` strictly enforces `OWNER` or `EDITOR` role, records a `PRE_RESTORE` safety checkpoint when uncommitted workspace differences exist, restores files, deletes post-target files, clears stale `document_updates` rows, records a `RESTORE` audit snapshot, and publishes `ProjectVersionRestoredEvent` after DB commit.
+   - `YjsDocumentService` cancels pending CRDT flush buffers and closes active Yjs WebSocket sessions (`4409` for restored files, `4404` for deleted files), while `RoomRealtimeService` broadcasts `VERSION_RESTORED` over `/ws/rooms/{roomId}` so `CodeEditorPane`, `ProjectWorkspacePage`, and `RoomWorkspacePage` remount cleanly with the restored project state.

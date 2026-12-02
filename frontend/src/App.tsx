@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { DashboardPage } from './pages/DashboardPage';
+import { GitHubCallbackPage } from './pages/GitHubCallbackPage';
 import { JoinRoomByInvitePage } from './pages/JoinRoomByInvitePage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -62,6 +63,14 @@ export function App() {
           element={
             <ProtectedRoute>
               <WorkspaceShellPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/github/callback"
+          element={
+            <ProtectedRoute>
+              <GitHubCallbackPage />
             </ProtectedRoute>
           }
         />

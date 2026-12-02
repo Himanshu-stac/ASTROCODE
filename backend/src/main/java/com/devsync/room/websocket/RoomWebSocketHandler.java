@@ -3,6 +3,7 @@ package com.devsync.room.websocket;
 import com.devsync.room.dto.SendChatMessageRequest;
 import com.devsync.room.service.RoomRealtimeService;
 import com.devsync.room.service.RoomService;
+import com.devsync.rtc.service.RtcSignalingService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
@@ -21,21 +22,25 @@ public class RoomWebSocketHandler extends TextWebSocketHandler {
 
     private final RoomRealtimeService realtimeService;
     private final RoomService roomService;
+    private final RtcSignalingService rtcSignalingService;
     private final ObjectMapper objectMapper;
 
     public RoomWebSocketHandler(
         RoomRealtimeService realtimeService,
         RoomService roomService,
+        RtcSignalingService rtcSignalingService,
         ObjectMapper objectMapper
     ) {
         this.realtimeService = realtimeService;
         this.roomService = roomService;
+        this.rtcSignalingService = rtcSignalingService;
         this.objectMapper = objectMapper;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         realtimeService.joinSession(session);
+        rtcSignalingService.sendCallSnapshotToSession(session);
     }
 
     @Override
@@ -62,6 +67,11 @@ public class RoomWebSocketHandler extends TextWebSocketHandler {
                     boolean typing = node.path("typing").asBoolean(false);
                     realtimeService.broadcastTyping(roomId, userId, username, fullName, typing, session);
                 }
+                case "CALL_JOIN" -> rtcSignalingService.handleCallJoin(session, roomId, userId, username, fullName, node);
+                case "CALL_LEAVE" -> rtcSignalingService.handleCallLeave(roomId, userId);
+                case "CALL_MEDIA_STATE" -> rtcSignalingService.handleMediaState(roomId, userId, node);
+                case "RTC_OFFER", "RTC_ANSWER", "RTC_ICE_CANDIDATE" ->
+                    rtcSignalingService.relaySignal(type, roomId, userId, username, fullName, node);
                 default -> log.debug("Ignoring unknown room WS message type {}", type);
             }
         } catch (Exception ex) {
@@ -73,10 +83,12 @@ public class RoomWebSocketHandler extends TextWebSocketHandler {
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         log.debug("Room WebSocket transport error for {}: {}", session.getId(), exception.getMessage());
         realtimeService.leaveSession(session);
+        rtcSignalingService.handleSessionDisconnected(session);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         realtimeService.leaveSession(session);
+        rtcSignalingService.handleSessionDisconnected(session);
     }
 }

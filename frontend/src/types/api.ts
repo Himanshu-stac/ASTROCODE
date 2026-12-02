@@ -251,3 +251,331 @@ export interface TypingUser {
 }
 
 export type RoomWsStatus = 'connecting' | 'connected' | 'disconnected';
+
+export type ExecutionLanguage = 'java' | 'python' | 'c' | 'cpp';
+
+export interface ExecutionRequestPayload {
+  projectId?: string;
+  fileId?: string;
+  language: string;
+  sourceCode: string;
+  stdin?: string;
+}
+
+export interface ExecutionResult {
+  id: string;
+  projectId: string | null;
+  fileId: string | null;
+  language: string;
+  statusId: number | null;
+  status: string;
+  stdout: string | null;
+  stderr: string | null;
+  compileOutput: string | null;
+  executionTime: string | null;
+  memoryUsageKb: number | null;
+  timedOut: boolean;
+  createdAt: string;
+}
+
+export interface IceServerConfig {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+export interface RtcConfigResponse {
+  mode: 'mesh' | 'livekit' | string;
+  maxMeshParticipants: number;
+  sfuConfigured: boolean;
+  livekitUrl: string | null;
+  iceServers: IceServerConfig[];
+}
+
+export interface CallParticipant {
+  userId: string;
+  username: string;
+  fullName: string;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+  screenSharing: boolean;
+  joinedAt: string;
+}
+
+export type RtcConnectionState =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'disconnected'
+  | 'failed';
+
+export interface PeerMediaTile {
+  userId: string;
+  username: string;
+  fullName: string;
+  isSelf: boolean;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+  screenSharing: boolean;
+  stream: MediaStream | null;
+  connectionState: string;
+}
+
+export type AiActionType =
+  | 'CHAT'
+  | 'EXPLAIN_CODE'
+  | 'FIND_BUGS'
+  | 'SUGGEST_FIX'
+  | 'GENERATE_CODE'
+  | 'OPTIMIZE_CODE'
+  | 'TIME_COMPLEXITY'
+  | 'SPACE_COMPLEXITY'
+  | 'GENERATE_TESTS'
+  | 'EXPLAIN_ERROR'
+  | 'REVIEW_QUALITY';
+
+export type AiRole = 'USER' | 'ASSISTANT';
+
+export interface AiMessage {
+  id: string;
+  role: AiRole;
+  actionType: AiActionType;
+  content: string;
+  language: string | null;
+  fileName: string | null;
+  selectionSnippet: string | null;
+  provider: string | null;
+  model: string | null;
+  latencyMs: number | null;
+  createdAt: string;
+}
+
+export interface AiConversationSummary {
+  id: string;
+  projectId: string | null;
+  title: string;
+  provider: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiConversationDetail {
+  id: string;
+  projectId: string | null;
+  title: string;
+  provider: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: AiMessage[];
+}
+
+export interface AiChatPayload {
+  conversationId?: string | null;
+  projectId?: string | null;
+  actionType: AiActionType;
+  prompt?: string;
+  language?: string;
+  fileName?: string;
+  selectedCode?: string;
+  fileContent?: string;
+  compilationError?: string;
+}
+
+export interface AiChatResponse {
+  conversationId: string;
+  title: string;
+  userMessage: AiMessage;
+  assistantMessage: AiMessage;
+}
+
+export interface AiProviderStatus {
+  provider: string;
+  model: string;
+  externalConfigured: boolean;
+  rateLimitPerMinute: number;
+  maxCodeBytes: number;
+}
+
+export type GitHubConnectionStatus = 'CONNECTED' | 'REVOKED' | 'DISCONNECTED';
+
+export interface GitHubStatus {
+  oauthConfigured: boolean;
+  connected: boolean;
+  status: GitHubConnectionStatus | string;
+  githubUsername: string | null;
+  avatarUrl: string | null;
+  profileUrl: string | null;
+  scopes: string | null;
+  connectedAt: string | null;
+}
+
+export interface GitHubAuthorizeUrl {
+  authorizeUrl: string;
+  state: string;
+}
+
+export interface GitHubRepo {
+  id: number;
+  name: string;
+  fullName: string;
+  owner: string;
+  description: string | null;
+  isPrivate: boolean;
+  defaultBranch: string;
+  language: string | null;
+  htmlUrl: string | null;
+  updatedAt: string | null;
+}
+
+export interface GitHubBranch {
+  name: string;
+  commitSha: string;
+  isProtected: boolean;
+}
+
+export interface GitHubTreeEntry {
+  path: string;
+  type: 'blob' | 'tree' | string;
+  size: number;
+  sha: string;
+}
+
+export interface GitHubFilePreview {
+  path: string;
+  branch: string;
+  sha: string;
+  size: number;
+  content: string;
+  language: string;
+}
+
+export interface GitHubCommit {
+  sha: string;
+  shortSha: string;
+  message: string;
+  authorName: string;
+  authorLogin: string | null;
+  authoredAt: string | null;
+  htmlUrl: string | null;
+}
+
+export interface GitHubProjectLink {
+  projectId: string;
+  repoFullName: string;
+  repoOwner: string;
+  repoName: string;
+  defaultBranch: string;
+  activeBranch: string;
+  lastCommitSha: string | null;
+  lastSyncedAt: string | null;
+}
+
+export interface GitHubProjectState {
+  linked: boolean;
+  connectionActive: boolean;
+  link: GitHubProjectLink | null;
+  branches: GitHubBranch[];
+  commits: GitHubCommit[];
+}
+
+export interface ImportRepositoryPayload {
+  owner: string;
+  repo: string;
+  branch?: string;
+  projectName?: string;
+  description?: string;
+}
+
+export interface ImportRepositoryResponse {
+  project: ProjectSummary;
+  link: GitHubProjectLink;
+  importedFiles: number;
+}
+
+export interface CommitPushPayload {
+  message: string;
+  branch?: string;
+  fileIds?: string[];
+}
+
+export interface GitHubPushResponse {
+  commitSha: string;
+  shortSha: string;
+  branch: string;
+  message: string;
+  htmlUrl: string | null;
+  filesCommitted: number;
+}
+
+export type SnapshotType = 'MANUAL' | 'AUTO_CHECKPOINT' | 'PRE_RESTORE' | 'RESTORE';
+export type FileChangeType = 'ADDED' | 'MODIFIED' | 'DELETED' | 'UNCHANGED';
+
+export interface VersionChangedFile {
+  fileId: string | null;
+  filePath: string;
+  language: string | null;
+  changeType: FileChangeType;
+  additions: number;
+  deletions: number;
+}
+
+export interface VersionSummary {
+  id: string;
+  projectId: string;
+  versionNumber: number;
+  description: string;
+  snapshotType: SnapshotType;
+  fullSnapshot: boolean;
+  changedFilesCount: number;
+  contributorId: string;
+  contributorUsername: string;
+  contributorName: string;
+  createdAt: string;
+  changedFiles: VersionChangedFile[];
+}
+
+export interface CreateVersionResponse {
+  created: boolean;
+  version: VersionSummary;
+}
+
+export interface DiffLine {
+  kind: 'CONTEXT' | 'ADDED' | 'REMOVED' | string;
+  oldLineNumber: number | null;
+  newLineNumber: number | null;
+  text: string;
+}
+
+export interface FileDiff {
+  filePath: string;
+  language: string | null;
+  changeType: FileChangeType;
+  additions: number;
+  deletions: number;
+  baseContent: string;
+  targetContent: string;
+  lines: DiffLine[];
+}
+
+export interface VersionComparison {
+  projectId: string;
+  baseVersionNumber: number;
+  baseLabel: string;
+  targetVersionNumber: number | null;
+  targetLabel: string;
+  totalAdditions: number;
+  totalDeletions: number;
+  files: FileDiff[];
+}
+
+export interface RestoreVersionResponse {
+  projectId: string;
+  restoredToVersionNumber: number;
+  restoredFilesCount: number;
+  deletedFilesCount: number;
+  restoreSnapshot: VersionSummary;
+  preRestoreSnapshot: VersionSummary | null;
+}

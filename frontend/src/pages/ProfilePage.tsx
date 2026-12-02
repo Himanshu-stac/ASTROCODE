@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, LogOut, Shield, UserCheck } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
+import { GitHubSettingsCard } from '../components/github/GitHubSettingsCard';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import {
@@ -214,6 +215,8 @@ export function ProfilePage() {
             </CardFooter>
           </form>
         </Card>
+
+        <GitHubSettingsCard />
       </main>
     </div>
   );

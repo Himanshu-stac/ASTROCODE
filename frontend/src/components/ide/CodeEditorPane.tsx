@@ -44,9 +44,11 @@ interface CodeEditorPaneProps {
   onChange: (nextValue: string) => void;
   onSaveShortcut: () => void;
   onCursorChange: (pos: { line: number; column: number }) => void;
+  onSelectionChange?: (selectedText: string) => void;
   onConnectionChange: (status: CrdtConnectionStatus) => void;
   onSyncedChange: (synced: boolean) => void;
   onCollaboratorsChange: (collaborators: ActiveCollaborator[]) => void;
+  onVersionRestored?: () => void;
   onLogEvent?: (level: 'info' | 'success' | 'error', message: string) => void;
 }
 
@@ -67,9 +69,11 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
       onChange,
       onSaveShortcut,
       onCursorChange,
+      onSelectionChange,
       onConnectionChange,
       onSyncedChange,
       onCollaboratorsChange,
+      onVersionRestored,
       onLogEvent,
     },
     ref,
@@ -85,22 +89,26 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
     const valueRef = useRef(value);
     const languageRef = useRef(language);
     const onChangeRef = useRef(onChange);
+    const onSelectionChangeRef = useRef(onSelectionChange);
     const initialContentRef = useRef(initialContent);
     const readOnlyRef = useRef(readOnly);
     const onConnectionChangeRef = useRef(onConnectionChange);
     const onSyncedChangeRef = useRef(onSyncedChange);
     const onCollaboratorsChangeRef = useRef(onCollaboratorsChange);
+    const onVersionRestoredRef = useRef(onVersionRestored);
     const onLogEventRef = useRef(onLogEvent);
 
     saveShortcutRef.current = onSaveShortcut;
     valueRef.current = value;
     languageRef.current = language;
     onChangeRef.current = onChange;
+    onSelectionChangeRef.current = onSelectionChange;
     initialContentRef.current = initialContent;
     readOnlyRef.current = readOnly;
     onConnectionChangeRef.current = onConnectionChange;
     onSyncedChangeRef.current = onSyncedChange;
     onCollaboratorsChangeRef.current = onCollaboratorsChange;
+    onVersionRestoredRef.current = onVersionRestored;
     onLogEventRef.current = onLogEvent;
 
     // Tear down CRDT session whenever fileId or roomId changes or component unmounts
@@ -207,6 +215,13 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
         });
       });
 
+      editor.onDidChangeCursorSelection((event) => {
+        const m = editor.getModel();
+        if (!m) return;
+        const selected = m.getValueInRange(event.selection);
+        onSelectionChangeRef.current?.(selected);
+      });
+
       editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
         saveShortcutRef.current();
       });
@@ -267,6 +282,13 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
               ? { token: latestToken, roomId }
               : { token: latestToken };
           }
+        }
+      });
+
+      provider.on('connection-close', (event: CloseEvent | null) => {
+        if (event?.code === 4409) {
+          onLogEventRef.current?.('info', 'Project restored to another version — resynchronizing...');
+          onVersionRestoredRef.current?.();
         }
       });
 

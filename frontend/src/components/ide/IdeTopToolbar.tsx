@@ -33,6 +33,7 @@ interface IdeTopToolbarProps {
   onToggleBottom: () => void;
   onOpenCollaborators: () => void;
   onRunCode: () => void;
+  executing?: boolean;
   onRenameProject: () => void;
   onDeleteProject: () => void;
 }
@@ -51,6 +52,7 @@ export function IdeTopToolbar({
   onToggleBottom,
   onOpenCollaborators,
   onRunCode,
+  executing = false,
   onRenameProject,
   onDeleteProject,
 }: IdeTopToolbarProps) {
@@ -199,10 +201,11 @@ export function IdeTopToolbar({
         <Button
           variant="primary"
           size="sm"
+          loading={executing}
           leftIcon={<Play className="h-3.5 w-3.5" />}
           onClick={onRunCode}
         >
-          Run
+          {executing ? 'Running...' : 'Run'}
         </Button>
 
         <Button

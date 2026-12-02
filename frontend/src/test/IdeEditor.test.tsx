@@ -262,6 +262,22 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
       members: sampleMembers,
       files: initialFiles,
     });
+    vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
+    vi.spyOn(api, 'executeCode').mockResolvedValue({
+      id: 'exec-ide-1',
+      projectId: sampleProject.id,
+      fileId: 'file-java',
+      language: 'java',
+      statusId: 3,
+      status: 'Accepted',
+      stdout: 'Hi\n',
+      stderr: '',
+      compileOutput: '',
+      executionTime: '0.020',
+      memoryUsageKb: 10240,
+      timedOut: false,
+      createdAt: '2026-12-02T01:00:00Z',
+    });
 
     render(<App />);
 
@@ -287,20 +303,60 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
     });
     expect(screen.getByText(/src \/ solver\.py/i)).toBeInTheDocument();
 
-    // Right sidebar: AI Assistant placeholder & Team info
+    vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
+      provider: 'mock',
+      model: 'devsync-local-advisor',
+      externalConfigured: false,
+      rateLimitPerMinute: 15,
+      maxCodeBytes: 32768,
+    });
+    vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([]);
+    vi.spyOn(api, 'sendAiChat').mockResolvedValue({
+      conversationId: 'conv-1',
+      title: 'Explain this class',
+      userMessage: {
+        id: 'm1',
+        role: 'USER',
+        actionType: 'CHAT',
+        content: 'Explain this class',
+        language: 'java',
+        fileName: 'Main.java',
+        selectionSnippet: null,
+        provider: null,
+        model: null,
+        latencyMs: null,
+        createdAt: '2026-12-02T17:00:00Z',
+      },
+      assistantMessage: {
+        id: 'm2',
+        role: 'ASSISTANT',
+        actionType: 'CHAT',
+        content: 'Main class prints Hello World.',
+        language: 'java',
+        fileName: 'Main.java',
+        selectionSnippet: null,
+        provider: 'mock',
+        model: 'devsync-local-advisor',
+        latencyMs: 5,
+        createdAt: '2026-12-02T17:00:01Z',
+      },
+    });
+
+    // Right sidebar: AI Assistant & Team info
     fireEvent.change(screen.getByLabelText(/AI assistant prompt/i), {
       target: { value: 'Explain this class' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send AI prompt/i }));
-    expect(screen.getAllByText(/Phase 9/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/You: Explain this class/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Main class prints Hello World.')).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /Team \(1\)/i }));
     expect(screen.getByText(/Alice Mercer \(You\)/i)).toBeInTheDocument();
 
     // Run button switches bottom panel to Output
     fireEvent.click(screen.getByRole('button', { name: /^Run$/i }));
-    expect(screen.getByText(/Judge0/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Judge0/i).length).toBeGreaterThanOrEqual(1);
 
     // Problems detection on unmatched brace
     fireEvent.change(screen.getByTestId('monaco-mock'), {

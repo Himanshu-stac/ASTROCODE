@@ -7,6 +7,7 @@ import com.devsync.collaboration.dto.SeedClaimResponse;
 import com.devsync.collaboration.event.ProjectDeletedEvent;
 import com.devsync.collaboration.event.ProjectFileDeletedEvent;
 import com.devsync.collaboration.event.ProjectMemberRemovedEvent;
+import com.devsync.collaboration.event.ProjectVersionRestoredEvent;
 import com.devsync.collaboration.model.DocumentUpdate;
 import com.devsync.collaboration.repository.DocumentUpdateRepository;
 import com.devsync.common.exception.BadRequestException;
@@ -37,6 +38,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
@@ -337,6 +340,32 @@ public class YjsDocumentService {
                     closeSessionSilently(session, new CloseStatus(4404, "Room closed"));
                 }
             }
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectVersionRestored(ProjectVersionRestoredEvent event) {
+        for (UUID fileId : event.restoredFileIds()) {
+            resetRoomAndCloseSessions(fileId, 4409, "Restored to version v" + event.versionNumber());
+        }
+        for (UUID fileId : event.deletedFileIds()) {
+            resetRoomAndCloseSessions(fileId, 4404, "File removed in restored version v" + event.versionNumber());
+        }
+    }
+
+    private void resetRoomAndCloseSessions(UUID fileId, int closeCode, String reason) {
+        seededFiles.remove(fileId);
+        DocumentRoom room = rooms.remove(fileId);
+        if (room == null) return;
+        synchronized (room) {
+            if (room.flushTask != null) {
+                room.flushTask.cancel(false);
+                room.flushTask = null;
+            }
+            room.pendingUpdates.clear();
+        }
+        for (WebSocketSession session : new ArrayList<>(room.sessions)) {
+            closeSessionSilently(session, new CloseStatus(closeCode, reason));
         }
     }
 

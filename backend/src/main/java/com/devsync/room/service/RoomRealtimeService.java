@@ -1,7 +1,10 @@
 package com.devsync.room.service;
 
+import com.devsync.collaboration.event.ProjectVersionRestoredEvent;
 import com.devsync.room.dto.ChatMessageResponse;
+import com.devsync.room.model.CodingRoom;
 import com.devsync.room.model.RoomRole;
+import com.devsync.room.repository.CodingRoomRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -13,6 +16,8 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -29,10 +34,26 @@ public class RoomRealtimeService {
     public static final String ATTR_ROOM_ROLE = "devsync.room.role";
 
     private final ObjectMapper objectMapper;
+    private final CodingRoomRepository codingRoomRepository;
     private final ConcurrentHashMap<UUID, Set<WebSocketSession>> roomSessions = new ConcurrentHashMap<>();
 
-    public RoomRealtimeService(ObjectMapper objectMapper) {
+    public RoomRealtimeService(ObjectMapper objectMapper, CodingRoomRepository codingRoomRepository) {
         this.objectMapper = objectMapper;
+        this.codingRoomRepository = codingRoomRepository;
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onProjectVersionRestored(ProjectVersionRestoredEvent event) {
+        for (CodingRoom room : codingRoomRepository.findByProjectId(event.projectId())) {
+            if (!roomSessions.containsKey(room.getId())) continue;
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("type", "VERSION_RESTORED");
+            payload.put("roomId", room.getId());
+            payload.put("projectId", event.projectId());
+            payload.put("versionNumber", event.versionNumber());
+            payload.put("restoredByUsername", event.restoredByUsername());
+            broadcastJson(room.getId(), payload, null);
+        }
     }
 
     public void joinSession(WebSocketSession session) {
@@ -155,6 +176,57 @@ public class RoomRealtimeService {
         payload.put("online", online);
         payload.put("onlineUserIds", getOnlineUserIds(roomId));
         broadcastJson(roomId, payload, null);
+    }
+
+    public void broadcastToRoom(UUID roomId, Object payload, WebSocketSession exclude) {
+        broadcastJson(roomId, payload, exclude);
+    }
+
+    public void sendToUser(UUID roomId, UUID userId, Object payload) {
+        Set<WebSocketSession> sessions = roomSessions.get(roomId);
+        if (sessions == null || sessions.isEmpty() || userId == null) return;
+
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(payload);
+        } catch (IOException ex) {
+            log.error("Failed serializing user-targeted room payload", ex);
+            return;
+        }
+
+        TextMessage textMessage = new TextMessage(json);
+        for (WebSocketSession session : sessions) {
+            if (!session.isOpen()) continue;
+            if (!userId.equals(session.getAttributes().get(ATTR_USER_ID))) continue;
+            synchronized (session) {
+                if (!session.isOpen()) continue;
+                try {
+                    session.sendMessage(textMessage);
+                } catch (IOException | IllegalStateException ex) {
+                    log.debug("Failed sending targeted message to session {}: {}", session.getId(), ex.getMessage());
+                }
+            }
+        }
+    }
+
+    public void sendToSession(WebSocketSession session, Object payload) {
+        if (session == null || !session.isOpen()) return;
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(payload);
+        } catch (IOException ex) {
+            log.error("Failed serializing session payload", ex);
+            return;
+        }
+        TextMessage textMessage = new TextMessage(json);
+        synchronized (session) {
+            if (!session.isOpen()) return;
+            try {
+                session.sendMessage(textMessage);
+            } catch (IOException | IllegalStateException ex) {
+                log.debug("Failed sending message to session {}: {}", session.getId(), ex.getMessage());
+            }
+        }
     }
 
     private void broadcastJson(UUID roomId, Object payload, WebSocketSession exclude) {

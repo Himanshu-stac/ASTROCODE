@@ -17,8 +17,9 @@ import {
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
-import { compactDocumentState, extractApiError } from '../lib/api';
+import { compactDocumentState, createProjectVersion, extractApiError } from '../lib/api';
 import { analyzeProblems, buildFilePath, type EditorProblem } from '../lib/codeUtils';
+import { useCodeExecution } from '../hooks/useCodeExecution';
 import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
@@ -80,9 +81,13 @@ export function ProjectWorkspacePage() {
 
   const [leftTab, setLeftTab] = useState<LeftSidebarTab>('explorer');
   const [rightTab, setRightTab] = useState<RightSidebarTab>('ai');
+  const [editorEpoch, setEditorEpoch] = useState(0);
+  const [versionRefreshKey, setVersionRefreshKey] = useState(0);
+  const autoCheckpointTimerRef = useRef<number | null>(null);
   const [bottomTab, setBottomTab] = useState<BottomPanelTab>('terminal');
 
   const [cursorPos, setCursorPos] = useState({ line: 1, column: 1 });
+  const [selectedCode, setSelectedCode] = useState('');
   const [connectionStatus, setConnectionStatus] = useState<CrdtConnectionStatus>('disconnected');
   const [crdtSynced, setCrdtSynced] = useState(false);
   const [activeCollaborators, setActiveCollaborators] = useState<ActiveCollaborator[]>([]);
@@ -117,6 +122,10 @@ export function ProjectWorkspacePage() {
       clearActiveProject();
     };
   }, [projectId, openProject, clearActiveProject, appendLog]);
+
+  useEffect(() => {
+    setSelectedCode('');
+  }, [selectedFileId]);
 
   const filesById = useMemo(() => {
     const map = new Map<string, ProjectFileNode>();
@@ -155,6 +164,52 @@ export function ProjectWorkspacePage() {
     [files, draftContents],
   );
 
+  const scheduleAutoCheckpoint = useCallback(() => {
+    if (!activeProject || !canEdit) return;
+    if (autoCheckpointTimerRef.current !== null) {
+      window.clearTimeout(autoCheckpointTimerRef.current);
+    }
+    const targetProjectId = activeProject.id;
+    autoCheckpointTimerRef.current = window.setTimeout(() => {
+      void createProjectVersion(targetProjectId, 'Auto-saved workspace changes', true)
+        .then((res) => {
+          if (res.created) {
+            setVersionRefreshKey((k) => k + 1);
+          }
+        })
+        .catch(() => {
+          // Non-fatal; debounced/manual checkpoints handle recovery
+        });
+    }, 20000);
+  }, [activeProject, canEdit]);
+
+  useEffect(() => {
+    return () => {
+      if (autoCheckpointTimerRef.current !== null) {
+        window.clearTimeout(autoCheckpointTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleVersionRestored = useCallback(
+    async (versionNumber?: number) => {
+      if (!activeProject) return;
+      if (autoCheckpointTimerRef.current !== null) {
+        window.clearTimeout(autoCheckpointTimerRef.current);
+        autoCheckpointTimerRef.current = null;
+      }
+      await openProject(activeProject.id);
+      setEditorEpoch((prev) => prev + 1);
+      setVersionRefreshKey((prev) => prev + 1);
+      if (versionNumber !== undefined) {
+        appendLog('success', `Synchronized workspace to version v${versionNumber}`);
+      } else {
+        appendLog('info', 'Workspace resynchronized after version restore');
+      }
+    },
+    [activeProject, openProject, appendLog],
+  );
+
   const persistFileAndCompact = useCallback(
     async (fileId: string, fileName: string, content: string) => {
       const stateBase64 = editorHandleRef.current?.getEncodedStateBase64();
@@ -167,8 +222,9 @@ export function ProjectWorkspacePage() {
         }
       }
       appendLog('success', `Saved ${fileName}`);
+      scheduleAutoCheckpoint();
     },
-    [saveFileContent, appendLog],
+    [saveFileContent, appendLog, scheduleAutoCheckpoint],
   );
 
   const handleSaveActiveFile = useCallback(async () => {
@@ -202,6 +258,7 @@ export function ProjectWorkspacePage() {
             }
           }
           appendLog('success', `Auto-saved ${targetName}`);
+          scheduleAutoCheckpoint();
         })
         .catch((err) => {
           appendLog('error', `Auto-save failed for ${targetName}: ${extractApiError(err).message}`);
@@ -302,24 +359,33 @@ export function ProjectWorkspacePage() {
     window.addEventListener('mouseup', onUp);
   };
 
-  const handleRunCode = () => {
-    setBottomOpen(true);
-    setBottomTab('output');
-    if (!selectedFile) {
-      setOutputLines(['No active file selected to run.']);
-      return;
-    }
-    setOutputLines([
-      `[${nowTimeLabel()}] Preparing execution for ${selectedFile.name} (${activeLang.toUpperCase()})`,
-      `Lines: ${activeLineCount} · Characters: ${activeDraftContent.length}`,
-      'Sandboxed execution via Judge0 (/api/executions) is scheduled for Phase 7.',
-    ]);
-    appendLog('info', `Run requested for ${selectedFile.name}`);
-  };
-
   const handleSelectProblem = (problem: EditorProblem) => {
     handleSelectFile(problem.fileId, problem.line);
   };
+
+  const openOutputPanel = useCallback(() => {
+    setBottomOpen(true);
+    setBottomTab('output');
+  }, []);
+
+  const {
+    stdin,
+    setStdin,
+    executing,
+    executionResult,
+    executionError,
+    executionHistory,
+    runCode,
+    clearOutput,
+    selectHistoryItem,
+  } = useCodeExecution({
+    projectId: activeProject?.id,
+    selectedFile,
+    language: activeLang,
+    sourceCode: activeDraftContent,
+    onLog: appendLog,
+    onOpenOutputPanel: openOutputPanel,
+  });
 
   if (activeProjectLoading) {
     return (
@@ -379,7 +445,8 @@ export function ProjectWorkspacePage() {
         onToggleRight={() => setRightOpen((prev) => !prev)}
         onToggleBottom={() => setBottomOpen((prev) => !prev)}
         onOpenCollaborators={() => setCollabOpen(true)}
-        onRunCode={handleRunCode}
+        onRunCode={() => void runCode()}
+        executing={executing}
         onRenameProject={() => setRenameOpen(true)}
         onDeleteProject={() => setDeleteOpen(true)}
       />
@@ -402,11 +469,15 @@ export function ProjectWorkspacePage() {
               <IdeLeftSidebar
                 activeTab={leftTab}
                 onTabChange={setLeftTab}
+                projectId={activeProject.id}
                 files={files}
                 draftContents={draftContents}
+                versionRefreshKey={versionRefreshKey}
+                onVersionRestored={handleVersionRestored}
                 selectedFileId={selectedFileId}
                 canEdit={canEdit}
                 onSelectFile={handleSelectFile}
+                onLogEvent={appendLog}
                 onCreateNode={async (parentId, nodeType, name) => {
                   try {
                     const created = await createNode(activeProject.id, {
@@ -484,9 +555,11 @@ export function ProjectWorkspacePage() {
           <div className="relative flex-1 overflow-hidden bg-canvas">
             {selectedFile ? (
               <CodeEditorPane
+                key={`${selectedFile.id}-${editorEpoch}`}
                 ref={editorHandleRef}
                 fileId={selectedFile.id}
                 initialContent={selectedFile.content}
+                onVersionRestored={() => void handleVersionRestored()}
                 language={activeLang}
                 value={activeDraftContent}
                 theme={editorTheme}
@@ -507,6 +580,7 @@ export function ProjectWorkspacePage() {
                 onChange={(nextVal) => setDraftContent(selectedFile.id, nextVal)}
                 onSaveShortcut={() => void handleSaveActiveFile()}
                 onCursorChange={setCursorPos}
+                onSelectionChange={setSelectedCode}
                 onConnectionChange={setConnectionStatus}
                 onSyncedChange={setCrdtSynced}
                 onCollaboratorsChange={setActiveCollaborators}
@@ -540,9 +614,20 @@ export function ProjectWorkspacePage() {
                   outputLines={outputLines}
                   problems={problems}
                   onClearLogs={() => setLogs([])}
-                  onClearOutput={() => setOutputLines([])}
+                  onClearOutput={() => {
+                    setOutputLines([]);
+                    clearOutput();
+                  }}
                   onSelectProblem={handleSelectProblem}
                   onCollapse={() => setBottomOpen(false)}
+                  stdin={stdin}
+                  onStdinChange={setStdin}
+                  executing={executing}
+                  executionResult={executionResult}
+                  executionError={executionError}
+                  executionHistory={executionHistory}
+                  onSelectHistoryItem={selectHistoryItem}
+                  onRunCode={() => void runCode()}
                 />
               </div>
             </>
@@ -563,7 +648,14 @@ export function ProjectWorkspacePage() {
               <IdeRightSidebar
                 activeTab={rightTab}
                 onTabChange={setRightTab}
+                projectId={activeProject.id}
                 selectedFile={selectedFile}
+                activeLanguage={activeLang}
+                selectedCode={selectedCode}
+                fileContent={activeDraftContent}
+                compilationError={
+                  executionResult?.compileOutput || executionResult?.stderr || executionError || undefined
+                }
                 members={members}
                 activeCollaborators={activeCollaborators}
                 currentUserId={user?.id}

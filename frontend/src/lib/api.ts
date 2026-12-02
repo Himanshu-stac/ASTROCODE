@@ -2,15 +2,36 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type {
   AddProjectMemberPayload,
   AddRoomMemberPayload,
+  AiActionType,
+  AiChatPayload,
+  AiChatResponse,
+  AiConversationDetail,
+  AiConversationSummary,
+  AiProviderStatus,
   ApiErrorResponse,
   AuthResponse,
+  CallParticipant,
   ChatMessage,
+  CommitPushPayload,
   CreateFilePayload,
   CreateInvitationPayload,
   CreateProjectPayload,
   CreateRoomPayload,
+  CreateVersionResponse,
   DocumentMetaResponse,
+  ExecutionRequestPayload,
+  ExecutionResult,
+  GitHubAuthorizeUrl,
+  GitHubBranch,
+  GitHubFilePreview,
+  GitHubProjectState,
+  GitHubPushResponse,
+  GitHubRepo,
+  GitHubStatus,
+  GitHubTreeEntry,
   HealthResponse,
+  ImportRepositoryPayload,
+  ImportRepositoryResponse,
   JoinRoomPayload,
   LoginPayload,
   ProjectDetail,
@@ -18,16 +39,20 @@ import type {
   ProjectMember,
   ProjectSummary,
   RegisterPayload,
+  RestoreVersionResponse,
   RoomDetail,
   RoomInvitation,
   RoomParticipant,
   RoomRole,
   RoomSummary,
+  RtcConfigResponse,
   SeedClaimResponse,
   UpdateFilePayload,
   UpdateProfilePayload,
   UpdateProjectPayload,
   UserProfile,
+  VersionComparison,
+  VersionSummary,
 } from '../types/api';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -333,3 +358,199 @@ export async function sendRoomMessage(roomId: string, content: string): Promise<
   const { data } = await apiClient.post<ChatMessage>(`/rooms/${roomId}/messages`, { content });
   return data;
 }
+
+export async function executeCode(payload: ExecutionRequestPayload): Promise<ExecutionResult> {
+  const { data } = await apiClient.post<ExecutionResult>('/executions', payload, {
+    timeout: 25000,
+  });
+  return data;
+}
+
+export async function fetchExecutionHistory(projectId?: string): Promise<ExecutionResult[]> {
+  const { data } = await apiClient.get<ExecutionResult[]>('/executions/history', {
+    params: projectId ? { projectId } : undefined,
+  });
+  return data;
+}
+
+export async function fetchExecutionById(executionId: string): Promise<ExecutionResult> {
+  const { data } = await apiClient.get<ExecutionResult>(`/executions/${executionId}`);
+  return data;
+}
+
+export async function fetchRtcConfig(roomId: string): Promise<RtcConfigResponse> {
+  const { data } = await apiClient.get<RtcConfigResponse>(`/rooms/${roomId}/rtc/config`);
+  return data;
+}
+
+export async function fetchCallParticipants(roomId: string): Promise<CallParticipant[]> {
+  const { data } = await apiClient.get<CallParticipant[]>(`/rooms/${roomId}/rtc/participants`);
+  return data;
+}
+
+export async function fetchAiStatus(): Promise<AiProviderStatus> {
+  const { data } = await apiClient.get<AiProviderStatus>('/ai/status');
+  return data;
+}
+
+export async function sendAiChat(payload: AiChatPayload): Promise<AiChatResponse> {
+  const { data } = await apiClient.post<AiChatResponse>('/ai/chat', payload, {
+    timeout: 35000,
+  });
+  return data;
+}
+
+export async function fetchAiConversations(projectId?: string): Promise<AiConversationSummary[]> {
+  const { data } = await apiClient.get<AiConversationSummary[]>('/ai/conversations', {
+    params: projectId ? { projectId } : undefined,
+  });
+  return data;
+}
+
+export async function fetchAiConversationDetail(conversationId: string): Promise<AiConversationDetail> {
+  const { data } = await apiClient.get<AiConversationDetail>(`/ai/conversations/${conversationId}`);
+  return data;
+}
+
+export async function deleteAiConversation(conversationId: string): Promise<void> {
+  await apiClient.delete(`/ai/conversations/${conversationId}`);
+}
+
+export async function fetchGitHubStatus(): Promise<GitHubStatus> {
+  const { data } = await apiClient.get<GitHubStatus>('/github/status');
+  return data;
+}
+
+export async function fetchGitHubAuthorizeUrl(): Promise<GitHubAuthorizeUrl> {
+  const { data } = await apiClient.get<GitHubAuthorizeUrl>('/github/oauth/authorize-url');
+  return data;
+}
+
+export async function completeGitHubOAuthCallback(
+  code: string,
+  state: string,
+): Promise<GitHubStatus> {
+  const { data } = await apiClient.post<GitHubStatus>('/github/oauth/callback', { code, state });
+  return data;
+}
+
+export async function disconnectGitHub(): Promise<void> {
+  await apiClient.delete('/github/connection');
+}
+
+export async function fetchGitHubRepositories(query?: string): Promise<GitHubRepo[]> {
+  const { data } = await apiClient.get<GitHubRepo[]>('/github/repositories', {
+    params: query?.trim() ? { query: query.trim() } : undefined,
+  });
+  return data;
+}
+
+export async function fetchGitHubBranches(owner: string, repo: string): Promise<GitHubBranch[]> {
+  const { data } = await apiClient.get<GitHubBranch[]>(
+    `/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`,
+  );
+  return data;
+}
+
+export async function fetchGitHubTree(
+  owner: string,
+  repo: string,
+  branch?: string,
+): Promise<GitHubTreeEntry[]> {
+  const { data } = await apiClient.get<GitHubTreeEntry[]>(
+    `/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tree`,
+    { params: branch ? { branch } : undefined },
+  );
+  return data;
+}
+
+export async function previewGitHubFile(
+  owner: string,
+  repo: string,
+  path: string,
+  branch?: string,
+): Promise<GitHubFilePreview> {
+  const { data } = await apiClient.get<GitHubFilePreview>(
+    `/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/file`,
+    { params: { path, ...(branch ? { branch } : {}) } },
+  );
+  return data;
+}
+
+export async function importGitHubRepository(
+  payload: ImportRepositoryPayload,
+): Promise<ImportRepositoryResponse> {
+  const { data } = await apiClient.post<ImportRepositoryResponse>('/github/repositories/import', payload, {
+    timeout: 45000,
+  });
+  return data;
+}
+
+export async function fetchProjectGitHubState(projectId: string): Promise<GitHubProjectState> {
+  const { data } = await apiClient.get<GitHubProjectState>(`/github/projects/${projectId}`);
+  return data;
+}
+
+export async function switchProjectGitHubBranch(
+  projectId: string,
+  branch: string,
+): Promise<GitHubProjectState> {
+  const { data } = await apiClient.put<GitHubProjectState>(`/github/projects/${projectId}/branch`, {
+    branch,
+    pullFiles: false,
+  });
+  return data;
+}
+
+export async function pushProjectToGitHub(
+  projectId: string,
+  payload: CommitPushPayload,
+): Promise<GitHubPushResponse> {
+  const { data } = await apiClient.post<GitHubPushResponse>(`/github/projects/${projectId}/push`, payload, {
+    timeout: 30000,
+  });
+  return data;
+}
+
+export async function fetchProjectVersions(projectId: string): Promise<VersionSummary[]> {
+  const { data } = await apiClient.get<VersionSummary[]>(`/projects/${projectId}/versions`);
+  return data;
+}
+
+export async function createProjectVersion(
+  projectId: string,
+  description: string,
+  checkpoint = false,
+): Promise<CreateVersionResponse> {
+  const { data } = await apiClient.post<CreateVersionResponse>(`/projects/${projectId}/versions`, {
+    description,
+    checkpoint,
+  });
+  return data;
+}
+
+export async function compareProjectVersions(
+  projectId: string,
+  baseVersionId: string,
+  targetVersionId?: string,
+): Promise<VersionComparison> {
+  const { data } = await apiClient.get<VersionComparison>(`/projects/${projectId}/versions/compare`, {
+    params: {
+      baseVersionId,
+      ...(targetVersionId ? { targetVersionId } : {}),
+    },
+  });
+  return data;
+}
+
+export async function restoreProjectVersion(
+  projectId: string,
+  versionId: string,
+): Promise<RestoreVersionResponse> {
+  const { data } = await apiClient.post<RestoreVersionResponse>(
+    `/projects/${projectId}/versions/${versionId}/restore`,
+  );
+  return data;
+}
+
+export type { AiActionType };

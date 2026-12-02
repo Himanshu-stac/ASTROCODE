@@ -1,5 +1,11 @@
 package com.devsync.common.exception;
 
+import com.devsync.ai.exception.AiProviderTimeoutException;
+import com.devsync.ai.exception.AiProviderUnavailableException;
+import com.devsync.execution.exception.Judge0TimeoutException;
+import com.devsync.execution.exception.Judge0UnavailableException;
+import com.devsync.execution.exception.RateLimitExceededException;
+import com.devsync.github.exception.GitHubIntegrationException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -46,6 +52,45 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         return buildError(HttpStatus.FORBIDDEN, "Access denied", request, Map.of());
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleRateLimit(RateLimitExceededException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(Judge0TimeoutException.class)
+    public ResponseEntity<ApiErrorResponse> handleJudge0Timeout(Judge0TimeoutException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(Judge0UnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleJudge0Unavailable(
+        Judge0UnavailableException ex,
+        HttpServletRequest request
+    ) {
+        return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(AiProviderTimeoutException.class)
+    public ResponseEntity<ApiErrorResponse> handleAiTimeout(AiProviderTimeoutException ex, HttpServletRequest request) {
+        return buildError(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(AiProviderUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleAiUnavailable(
+        AiProviderUnavailableException ex,
+        HttpServletRequest request
+    ) {
+        return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(GitHubIntegrationException.class)
+    public ResponseEntity<ApiErrorResponse> handleGitHubIntegration(
+        GitHubIntegrationException ex,
+        HttpServletRequest request
+    ) {
+        return buildError(ex.getStatus(), ex.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

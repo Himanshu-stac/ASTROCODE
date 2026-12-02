@@ -9,11 +9,11 @@
 | **Phase 4** | Monaco Editor integration, tabs, language selection, themes, terminal layout | Completed |
 | **Phase 5** | Yjs CRDT collaboration, Y-WebSocket sync, live cursors, presence, reconnection | Completed |
 | **Phase 6** | Coding rooms, invitations, room ACLs, real-time WebSocket chat | Completed |
-| **Phase 7** | Judge0 code execution (Java, Python, C, C++), custom input, history, rate limiting | Pending |
-| **Phase 8** | WebRTC audio/video calls, screen sharing, WebSocket signaling, STUN/TURN | Pending |
-| **Phase 9** | Backend-mediated AI coding assistant (explain, debug, optimize, test gen, review) | Pending |
-| **Phase 10** | GitHub OAuth & repository sync + debounced Version History snapshots & restore | Pending |
-| **Phase 11** | Collaborative Technical Interview rooms, timer, notes, candidate submissions | Pending |
+| **Phase 7** | Judge0 code execution (Java, Python, C, C++), custom input, history, rate limiting | Completed (Requires Judge0 key/host for live cloud runs) |
+| **Phase 8** | WebRTC audio/video calls, screen sharing, WebSocket signaling, STUN/TURN | Completed |
+| **Phase 9** | Backend-mediated AI coding assistant (explain, debug, optimize, test gen, review) | Completed |
+| **Phase 10** | GitHub OAuth & repository sync, import, branch info, commit history & push | Completed |
+| **Phase 11** | Project Version History (periodic full + incremental snapshots, diff comparison, authorized restore, collaborator resync) | Completed |
 | **Phase 12** | Full E2E/Playwright, security, performance testing & production deployment | Pending |
 
 ## Technical Risks & Mitigations

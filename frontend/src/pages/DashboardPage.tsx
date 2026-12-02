@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Clock,
@@ -24,6 +24,8 @@ import {
   Users,
 } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
+import { GitHubImportModal } from '../components/github/GitHubImportModal';
+import { GitHubSettingsCard } from '../components/github/GitHubSettingsCard';
 import {
   CreateProjectModal,
   CreateRoomModal,
@@ -95,9 +97,16 @@ export function DashboardPage() {
     joinRoom,
   } = useRoomStore();
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(
+    initialTab === 'settings' || initialTab === 'projects' || initialTab === 'rooms' || initialTab === 'profile'
+      ? initialTab
+      : 'overview',
+  );
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'OWNER' | 'SHARED'>('ALL');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [joinRoomModalOpen, setJoinRoomModalOpen] = useState(false);
   const [roomProject, setRoomProject] = useState<ProjectSummary | null>(null);
   const [renamingProject, setRenamingProject] = useState<ProjectSummary | null>(null);
@@ -308,6 +317,15 @@ export function DashboardPage() {
                   onClick={() => setCreateModalOpen(true)}
                 >
                   Create Project
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  leftIcon={<FolderGit2 className="h-3.5 w-3.5" />}
+                  onClick={() => setGithubImportOpen(true)}
+                >
+                  Import GitHub Repo
                 </Button>
                 <Button
                   variant="secondary"
@@ -775,6 +793,8 @@ export function DashboardPage() {
                     </CardFooter>
                   </Card>
                 </div>
+
+                <GitHubSettingsCard onOpenImport={() => setGithubImportOpen(true)} />
               </section>
             )}
           </div>
@@ -825,6 +845,16 @@ export function DashboardPage() {
           const created = await createRoom(payload);
           navigate(`/rooms/${created.id}`);
           return created;
+        }}
+      />
+
+      <GitHubImportModal
+        open={githubImportOpen}
+        onClose={() => setGithubImportOpen(false)}
+        onImported={(res) => {
+          setGithubImportOpen(false);
+          void loadProjects('');
+          navigate(`/projects/${res.project.id}`);
         }}
       />
     </div>

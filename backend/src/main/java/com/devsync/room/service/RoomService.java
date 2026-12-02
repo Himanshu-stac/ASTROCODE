@@ -43,6 +43,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class RoomService {
@@ -382,8 +384,21 @@ public class RoomService {
             )
         );
         ChatMessageResponse response = ChatMessageResponse.from(saved);
-        realtimeService.broadcastChatMessage(roomId, response);
+        runAfterCommit(() -> realtimeService.broadcastChatMessage(roomId, response));
         return response;
+    }
+
+    private static void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     public RoomMember requireRoomMembership(UUID roomId, UUID userId) {

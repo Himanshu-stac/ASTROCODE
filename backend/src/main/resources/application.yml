@@ -43,3 +43,62 @@ app:
     refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
     refresh-cookie-name: devsync_refresh
     cookie-secure: ${COOKIE_SECURE:false}
+  execution:
+    provider: ${EXECUTION_PROVIDER:auto}
+  judge0:
+    api-url: ${JUDGE0_API_URL:https://judge0-ce.p.rapidapi.com}
+    api-key: ${JUDGE0_API_KEY:}
+    api-host: ${JUDGE0_API_HOST:}
+    auth-token: ${JUDGE0_AUTH_TOKEN:}
+    connect-timeout-ms: ${JUDGE0_CONNECT_TIMEOUT_MS:5000}
+    request-timeout-ms: ${JUDGE0_REQUEST_TIMEOUT_MS:15000}
+    poll-interval-ms: ${JUDGE0_POLL_INTERVAL_MS:500}
+    max-source-bytes: ${JUDGE0_MAX_SOURCE_BYTES:65536}
+    max-stdin-bytes: ${JUDGE0_MAX_STDIN_BYTES:16384}
+    cpu-time-limit-seconds: ${JUDGE0_CPU_TIME_LIMIT:5.0}
+    wall-time-limit-seconds: ${JUDGE0_WALL_TIME_LIMIT:10.0}
+    memory-limit-kb: ${JUDGE0_MEMORY_LIMIT_KB:128000}
+    rate-limit-per-minute: ${EXECUTION_RATE_LIMIT_PER_MIN:20}
+    java-language-id: ${JUDGE0_LANG_JAVA_ID:91}
+    python-language-id: ${JUDGE0_LANG_PYTHON_ID:100}
+    c-language-id: ${JUDGE0_LANG_C_ID:103}
+    cpp-language-id: ${JUDGE0_LANG_CPP_ID:105}
+  online-compiler:
+    api-url: ${ONLINECOMPILER_API_URL:https://api.onlinecompiler.io}
+    api-key: ${ONLINECOMPILER_API_KEY:}
+    connect-timeout-ms: ${ONLINECOMPILER_CONNECT_TIMEOUT_MS:5000}
+    request-timeout-ms: ${ONLINECOMPILER_REQUEST_TIMEOUT_MS:15000}
+    java-compiler: ${ONLINECOMPILER_JAVA_COMPILER:openjdk-25}
+    python-compiler: ${ONLINECOMPILER_PYTHON_COMPILER:python-3.14}
+    c-compiler: ${ONLINECOMPILER_C_COMPILER:gcc-15}
+    cpp-compiler: ${ONLINECOMPILER_CPP_COMPILER:g++-15-cpp20}
+  webrtc:
+    stun-urls: ${WEBRTC_STUN_URL:stun:stun.l.google.com:19302}
+    turn-url: ${WEBRTC_TURN_URL:}
+    turn-username: ${WEBRTC_TURN_USERNAME:}
+    turn-credential: ${WEBRTC_TURN_CREDENTIAL:}
+    mode: ${WEBRTC_MODE:mesh}
+    max-mesh-participants: ${WEBRTC_MAX_MESH_PARTICIPANTS:6}
+    livekit-url: ${LIVEKIT_URL:}
+  ai:
+    provider: ${AI_PROVIDER:mock}
+    api-key: ${AI_API_KEY:}
+    api-url: ${AI_API_URL:}
+    model: ${AI_MODEL:}
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:5000}
+    request-timeout-ms: ${AI_REQUEST_TIMEOUT_MS:30000}
+    max-code-bytes: ${AI_MAX_CODE_BYTES:32768}
+    max-prompt-bytes: ${AI_MAX_PROMPT_BYTES:8192}
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MIN:15}
+  github:
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    oauth-base-url: ${GITHUB_OAUTH_BASE_URL:https://github.com}
+    api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+    redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:5173/github/callback}
+    scopes: ${GITHUB_SCOPES:repo}
+    token-encryption-key: ${GITHUB_TOKEN_ENCRYPTION_KEY:}
+    connect-timeout-ms: ${GITHUB_CONNECT_TIMEOUT_MS:5000}
+    request-timeout-ms: ${GITHUB_REQUEST_TIMEOUT_MS:15000}
+    max-import-files: ${GITHUB_MAX_IMPORT_FILES:250}
+    max-file-bytes: ${GITHUB_MAX_FILE_BYTES:524288}

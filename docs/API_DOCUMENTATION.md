@@ -155,8 +155,77 @@ Native text/JSON WebSocket channel validated via `RoomHandshakeInterceptor` for 
 - **Client Frames**: `{"type":"CHAT_SEND","content":"..."}`, `{"type":"TYPING","typing":true|false}`
 - **Server Broadcasts**: `CHAT_MESSAGE`, `TYPING`, `PRESENCE_UPDATE` (`onlineUserIds`), `ROLE_UPDATED`, `MEMBER_REMOVED`, `ROOM_CLOSED`
 
-## Planned Endpoints (Phases 7–11)
-- **Execution (Phase 7)**: `POST /api/executions`, `GET /api/executions/{id}`, `GET /api/projects/{id}/executions`
-- **AI Assistant (Phase 9)**: `POST /api/ai/chat`, `POST /api/ai/explain`, `POST /api/ai/review`
-- **GitHub & Versions (Phase 10)**: `GET /api/github/repositories`, `POST /api/github/connect`, `POST /api/github/import`, `POST /api/github/push`, `GET/POST /api/projects/{id}/versions`, `POST /api/versions/{id}/restore`
-- **Interviews (Phase 11)**: `POST/GET /api/interviews`, `POST /api/interviews/{id}/submit`, `POST /api/interviews/{id}/notes`
+## Phase 7 Endpoints (Judge0 Code Execution)
+
+### `POST /api/executions`
+Submits source code (`java`, `python`, `c`, `cpp`), optional `stdin`, `projectId`, and `fileId` to the Judge0 REST API (`/submissions?base64_encoded=true&wait=false`) via `Judge0Client`, polls for completion, persists the result in `execution_history`, and returns `ExecutionResponse`.
+- **Auth**: Bearer JWT required (plus project membership check if `projectId` or `fileId` is provided)
+- **Limits & Errors**: `400 Bad Request` (empty code, unsupported language, size limit), `403 Forbidden` (non-member), `429 Too Many Requests` (rate limit), `503 Service Unavailable` (Judge0 unavailable/unconfigured), `504 Gateway Timeout` (Judge0 poll/HTTP timeout)
+
+### `GET /api/executions/{id}`, `GET /api/executions/history`, & `GET /api/projects/{projectId}/executions`
+Retrieves a single execution result (`OWNER` of execution or project member) or the latest 25 persisted runs scoped to the user or `projectId`.
+
+## Phase 8 Endpoints & WebSocket Signaling (WebRTC Audio/Video Calls)
+
+### `GET /api/rooms/{roomId}/rtc/config`
+Returns ICE server configuration (`iceServers`: STUN/TURN from environment variables) and SFU readiness metadata (`mode`, `maxMeshParticipants`, `sfuConfigured`, `livekitUrl`).
+- **Auth**: Bearer JWT required (active `RoomMember` only; `403 Forbidden` for non-members)
+
+### `GET /api/rooms/{roomId}/rtc/participants`
+Lists active call participants in the room (`userId`, `username`, `fullName`, `audioEnabled`, `videoEnabled`, `screenSharing`, `joinedAt`).
+- **Auth**: Bearer JWT required (active `RoomMember` only)
+
+### `WS /ws/rooms/{roomId}?token=<accessToken>` (WebRTC Signaling Extension)
+- **Client Frames**:
+  - `{"type":"CALL_JOIN","audioEnabled":true,"videoEnabled":true,"screenSharing":false}`
+  - `{"type":"CALL_LEAVE"}`
+  - `{"type":"CALL_MEDIA_STATE","audioEnabled":true|false,"videoEnabled":true|false,"screenSharing":true|false}`
+  - `{"type":"RTC_OFFER","targetUserId":"<uuid>","sdp":{...}}`
+  - `{"type":"RTC_ANSWER","targetUserId":"<uuid>","sdp":{...}}`
+  - `{"type":"RTC_ICE_CANDIDATE","targetUserId":"<uuid>","candidate":{...}}`
+- **Server Frames**:
+  - `CALL_STATE`, `CALL_PEER_JOINED`, `CALL_PEER_LEFT`, `CALL_MEDIA_STATE`
+  - Targeted relays (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE` with `fromUserId`, strictly verifying both sender and target are room members)
+
+## Planned Endpoints (Phase 12 / Interview Extension)
+- **Interviews (Optional Extension)**: `POST/GET /api/interviews`, `POST /api/interviews/{id}/submit`, `POST /api/interviews/{id}/notes`
+
+## Phase 11 Endpoints (Project Version History)
+
+### `GET /api/projects/{projectId}/versions`
+Lists project version snapshots newest-first (`versionNumber`, `description`, `snapshotType`: `MANUAL` | `AUTO_CHECKPOINT` | `PRE_RESTORE` | `RESTORE`, `fullSnapshot`, `changedFilesCount`, `contributorUsername`, `contributorName`, `createdAt`, `changedFiles`).
+- **Auth**: Bearer JWT required (project member; `403 Forbidden` for non-members)
+
+### `POST /api/projects/{projectId}/versions`
+Creates a manual checkpoint (`checkpoint: false`) or debounced auto-checkpoint (`checkpoint: true`). Returns `201 Created` (`created: true`) or `200 OK` (`created: false`) if debounced/unchanged.
+- **Auth**: Bearer JWT required (`OWNER`/`EDITOR` only; `403 Forbidden` for `VIEWER`)
+
+### `GET /api/projects/{projectId}/versions/compare?baseVersionId=...&targetVersionId=...`
+Computes line-by-line file diffs (`CONTEXT`, `ADDED`, `REMOVED`) and `+additions/-deletions` counts between `baseVersionId` and `targetVersionId` (or the live current workspace when `targetVersionId` is omitted).
+
+### `POST /api/projects/{projectId}/versions/{versionId}/restore`
+Restores project files and folders to `versionId`, automatically saves a `PRE_RESTORE` safety snapshot if needed, clears stale CRDT `document_updates`, closes active Yjs sessions (`4409`/`4404`), broadcasts `VERSION_RESTORED` over `/ws/rooms/{roomId}`, and records a `RESTORE` audit snapshot.
+- **Auth**: Bearer JWT required (`OWNER`/`EDITOR` only; `403 Forbidden` for `VIEWER` and non-members)
+
+## Phase 10 Endpoints (GitHub OAuth, Import & Source Control)
+
+### `GET /api/github/status`, `GET /api/github/oauth/authorize-url`, `POST /api/github/oauth/callback`, & `DELETE /api/github/connection`
+Manages GitHub OAuth connection lifecycle (`DISCONNECTED`, `CONNECTED`, `REVOKED`) using backend-stored AES-GCM encrypted tokens and single-use `state` CSRF verification; never returns access tokens to the client.
+
+### `GET /api/github/repositories`, `.../branches`, `.../tree`, `.../file`, & `POST /api/github/repositories/import`
+Lists repositories, branches, recursive file trees, live file previews, and imports a selected repository/branch into a linked DevSync `Project` + `ProjectGitHubLink`.
+
+### `GET /api/github/projects/{projectId}`, `PUT /api/github/projects/{projectId}/branch`, & `POST /api/github/projects/{projectId}/push`
+Loads linked repository branch list + recent commit history, switches active branch, and commits/pushes selected DevSync files to GitHub via the Git Data API (`OWNER`/`EDITOR` only).
+
+## Phase 9 Endpoints (AI Coding Assistant)
+
+### `GET /api/ai/status`
+Returns active backend AI configuration metadata (`provider`, `model`, `externalConfigured`, `rateLimitPerMinute`, `maxCodeBytes`) without exposing secrets.
+
+### `POST /api/ai/chat`, `POST /api/ai/explain`, & `POST /api/ai/review`
+Submits an AI coding request (`conversationId`, optional `projectId`, `actionType`: `CHAT`, `EXPLAIN_CODE`, `FIND_BUGS`, `SUGGEST_FIX`, `GENERATE_CODE`, `OPTIMIZE_CODE`, `TIME_COMPLEXITY`, `SPACE_COMPLEXITY`, `GENERATE_TESTS`, `EXPLAIN_ERROR`, `REVIEW_QUALITY`, `prompt`, `language`, `fileName`, `selectedCode`, `fileContent`, `compilationError`) to the configured `LLMProvider` and persists user + assistant `AIMessage` records.
+- **Auth & Limits**: Bearer JWT required; enforces project membership if `projectId` provided (`403 Forbidden`), input limits (`400 Bad Request`), per-user rate limit (`429 Too Many Requests`), and sanitized provider errors (`503` / `504`).
+
+### `GET /api/ai/conversations`, `GET /api/ai/conversations/{id}`, & `DELETE /api/ai/conversations/{id}`
+Lists the user's latest 25 persisted AI conversations (optionally filtered by `projectId`), fetches full chronological `AIMessage` history, or deletes an owned conversation.
