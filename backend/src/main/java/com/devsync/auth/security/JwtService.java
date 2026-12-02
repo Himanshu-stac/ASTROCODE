@@ -1,0 +1,67 @@
+package com.devsync.auth.security;
+
+import com.devsync.auth.model.User;
+import com.devsync.common.config.AppProperties;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+import javax.crypto.SecretKey;
+import org.springframework.stereotype.Service;
+
+@Service
+public class JwtService {
+
+    private final SecretKey signingKey;
+    private final long accessExpirationMs;
+
+    public JwtService(AppProperties appProperties) {
+        String secret = appProperties.getJwt().getSecret();
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("app.jwt.secret must be at least 32 bytes long");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.accessExpirationMs = appProperties.getJwt().getAccessExpirationMs();
+    }
+
+    public String generateAccessToken(User user) {
+        return generateAccessToken(user, accessExpirationMs);
+    }
+
+    public String generateAccessToken(User user, long expirationMs) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + expirationMs);
+        List<String> roles = user.getRoles().stream()
+            .map(r -> r.getName().name())
+            .toList();
+
+        return Jwts.builder()
+            .subject(user.getId().toString())
+            .claim("username", user.getUsername())
+            .claim("email", user.getEmail())
+            .claim("roles", roles)
+            .issuedAt(now)
+            .expiration(expiry)
+            .signWith(signingKey)
+            .compact();
+    }
+
+    public Claims parseClaims(String token) {
+        return Jwts.parser()
+            .verifyWith(signingKey)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+    }
+
+    public UUID extractUserId(String token) {
+        return UUID.fromString(parseClaims(token).getSubject());
+    }
+
+    public long getAccessExpirationMs() {
+        return accessExpirationMs;
+    }
+}

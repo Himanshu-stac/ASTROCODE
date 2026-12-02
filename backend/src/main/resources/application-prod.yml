@@ -1,0 +1,9 @@
+management:
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    com.devsync: INFO
+    org.springframework.security: WARN
