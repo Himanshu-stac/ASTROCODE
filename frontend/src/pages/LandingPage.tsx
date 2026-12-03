@@ -83,8 +83,8 @@ const capabilities = [
   },
   {
     icon: Play,
-    title: 'Isolated Code Execution',
-    desc: 'Run Java, Python, C, and C++ safely through backend-validated Judge0 sandboxes with resource bounds.',
+    title: 'OnlineCompiler.io Code Execution',
+    desc: 'Run Java, Python, C, and C++ reliably through backend-mediated OnlineCompiler.io execution with resource bounds.',
   },
   {
     icon: Video,
@@ -128,7 +128,7 @@ export function LandingPage() {
         <section className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="space-y-6 lg:col-span-6">
             <div className="flex items-center gap-2">
-              <Badge variant="accent">Phase 3 Dashboard Active</Badge>
+              <Badge variant="accent">ASTROCODE • CHILL, PILL and CODE</Badge>
               <Badge variant="cyan">Java + Spring Boot + React + Yjs</Badge>
             </div>
 
@@ -137,7 +137,7 @@ export function LandingPage() {
             </h1>
 
             <p className="text-sm leading-relaxed text-content-secondary sm:text-base">
-              DevSync unifies Monaco editing, CRDT conflict resolution, isolated code execution,
+              ASTROCODE unifies Monaco editing, CRDT conflict resolution, OnlineCompiler.io code execution,
               WebRTC calls, GitHub sync, version checkpoints, and AI assistance inside one cohesive
               browser workspace.
             </p>
@@ -295,6 +295,10 @@ export function LandingPage() {
           </div>
         </section>
       </main>
+
+      <footer className="border-t border-border-subtle bg-surface px-6 py-4 text-center text-xs text-content-muted">
+        <span className="font-semibold text-content-secondary">ASTROCODE</span> — &quot;CHILL, PILL and CODE&quot;
+      </footer>
     </div>
   );
 }

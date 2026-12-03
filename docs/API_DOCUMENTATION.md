@@ -1,4 +1,6 @@
-# DevSync — API Documentation
+# ASTROCODE — API Documentation
+
+> Tagline: **"CHILL, PILL and CODE"**
 
 Base URL (local dev): `http://localhost:8080/api` (proxied via Vite at `/api`).
 
@@ -155,14 +157,14 @@ Native text/JSON WebSocket channel validated via `RoomHandshakeInterceptor` for 
 - **Client Frames**: `{"type":"CHAT_SEND","content":"..."}`, `{"type":"TYPING","typing":true|false}`
 - **Server Broadcasts**: `CHAT_MESSAGE`, `TYPING`, `PRESENCE_UPDATE` (`onlineUserIds`), `ROLE_UPDATED`, `MEMBER_REMOVED`, `ROOM_CLOSED`
 
-## Phase 7 Endpoints (Judge0 Code Execution)
+## Code Execution Endpoints (OnlineCompiler.io Only)
 
-### `POST /api/executions`
-Submits source code (`java`, `python`, `c`, `cpp`), optional `stdin`, `projectId`, and `fileId` to the Judge0 REST API (`/submissions?base64_encoded=true&wait=false`) via `Judge0Client`, polls for completion, persists the result in `execution_history`, and returns `ExecutionResponse`.
+### `POST /api/executions` (alias: `POST /api/execution/run`)
+Submits source code (`java`, `python`, `c`, `cpp`), optional `stdin`, `projectId`, and `fileId` to `ExecutionService` -> `OnlineCompilerClient` (`POST /api/run-code-sync/`), persists the result in `execution_history`, and returns a normalized `ExecutionResponse` (`status`, `statusId`, `stdout`, `stderr`, `compileOutput`, `compileError`, `executionTime`, `memoryUsageKb`, `memory`, `timedOut`).
 - **Auth**: Bearer JWT required (plus project membership check if `projectId` or `fileId` is provided)
-- **Limits & Errors**: `400 Bad Request` (empty code, unsupported language, size limit), `403 Forbidden` (non-member), `429 Too Many Requests` (rate limit), `503 Service Unavailable` (Judge0 unavailable/unconfigured), `504 Gateway Timeout` (Judge0 poll/HTTP timeout)
+- **Limits & Errors**: `400 Bad Request` (empty code, unsupported language, size limit), `403 Forbidden` (non-member), `429 Too Many Requests` (rate limit), `503 Service Unavailable` (OnlineCompiler.io unavailable/unconfigured/auth failure without leaking credentials), `504 Gateway Timeout` (OnlineCompiler.io timeout)
 
-### `GET /api/executions/{id}`, `GET /api/executions/history`, & `GET /api/projects/{projectId}/executions`
+### `GET /api/executions/{id}`, `GET /api/executions/history`, & `GET /api/projects/{projectId}/executions` (aliases: `/api/execution/history`, `/api/execution/{id}`)
 Retrieves a single execution result (`OWNER` of execution or project member) or the latest 25 persisted runs scoped to the user or `projectId`.
 
 ## Phase 8 Endpoints & WebSocket Signaling (WebRTC Audio/Video Calls)
@@ -187,8 +189,28 @@ Lists active call participants in the room (`userId`, `username`, `fullName`, `a
   - `CALL_STATE`, `CALL_PEER_JOINED`, `CALL_PEER_LEFT`, `CALL_MEDIA_STATE`
   - Targeted relays (`RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE` with `fromUserId`, strictly verifying both sender and target are room members)
 
-## Planned Endpoints (Phase 12 / Interview Extension)
-- **Interviews (Optional Extension)**: `POST/GET /api/interviews`, `POST /api/interviews/{id}/submit`, `POST /api/interviews/{id}/notes`
+## Phase 12 Endpoints & WebSocket Channel (Collaborative Technical Interviews)
+
+### `GET /api/interviews`, `POST /api/interviews`, & `GET /api/interviews/{sessionId}`
+Lists sessions for the authenticated participant, creates a new interview workspace + starter solution file + initial invitation (`INTERVIEWER`), or loads session details (notes, invitations, and evaluation fields omitted when `currentUserRole == CANDIDATE`).
+
+### `POST /api/interviews/join` & `POST /api/interviews/{sessionId}/invitations`
+Lets a candidate claim an invitation `token` or `roomCode` (`POST /api/interviews/join`) or lets an interviewer generate additional invitations (`403 Forbidden` for `CANDIDATE`).
+
+### `PUT /api/interviews/{sessionId}/problem` & `POST /api/interviews/{sessionId}/timer`
+Interviewer-only endpoints (`403 Forbidden` for `CANDIDATE`) to update the problem statement/language and control the countdown timer (`START`, `PAUSE`, `RESET`, `ADD_TIME`), broadcasting live updates via `/ws/interviews/{sessionId}`.
+
+### `POST /api/interviews/{sessionId}/submit`
+Records a candidate/participant code submission snapshot with language, elapsed seconds, and optional OnlineCompiler.io execution results.
+
+### `GET/POST/PUT/DELETE /api/interviews/{sessionId}/notes*`
+Strictly interviewer-only CRUD endpoints for confidential notes (`403 Forbidden` for `CANDIDATE` and non-participants).
+
+### `POST /api/interviews/{sessionId}/end` & `GET /api/interviews/{sessionId}/summary`
+Ends the interview session (`INTERVIEWER` only, downgrading candidates to read-only `VIEWER` and persisting optional `recommendation`, `overallScore`, and `summaryText`) or retrieves the session summary (omitting private notes and evaluation fields for `CANDIDATE`).
+
+### `WS /ws/interviews/{sessionId}?token=<accessToken>`
+Authenticates participants and pushes real-time `INTERVIEW_PRESENCE`, `INTERVIEW_TIMER_UPDATED`, `INTERVIEW_PROBLEM_UPDATED`, `INTERVIEW_PARTICIPANT_JOINED`, `INTERVIEW_SUBMISSION_CREATED`, and `INTERVIEW_ENDED` frames.
 
 ## Phase 11 Endpoints (Project Version History)
 
@@ -213,10 +235,10 @@ Restores project files and folders to `versionId`, automatically saves a `PRE_RE
 Manages GitHub OAuth connection lifecycle (`DISCONNECTED`, `CONNECTED`, `REVOKED`) using backend-stored AES-GCM encrypted tokens and single-use `state` CSRF verification; never returns access tokens to the client.
 
 ### `GET /api/github/repositories`, `.../branches`, `.../tree`, `.../file`, & `POST /api/github/repositories/import`
-Lists repositories, branches, recursive file trees, live file previews, and imports a selected repository/branch into a linked DevSync `Project` + `ProjectGitHubLink`.
+Lists repositories, branches, recursive file trees, live file previews, and imports a selected repository/branch into a linked ASTROCODE `Project` + `ProjectGitHubLink`.
 
 ### `GET /api/github/projects/{projectId}`, `PUT /api/github/projects/{projectId}/branch`, & `POST /api/github/projects/{projectId}/push`
-Loads linked repository branch list + recent commit history, switches active branch, and commits/pushes selected DevSync files to GitHub via the Git Data API (`OWNER`/`EDITOR` only).
+Loads linked repository branch list + recent commit history, switches active branch, and commits/pushes selected ASTROCODE files to GitHub via the Git Data API (`OWNER`/`EDITOR` only).
 
 ## Phase 9 Endpoints (AI Coding Assistant)
 

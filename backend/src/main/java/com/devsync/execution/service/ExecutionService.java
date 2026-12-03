@@ -5,9 +5,8 @@ import com.devsync.auth.repository.UserRepository;
 import com.devsync.common.config.AppProperties;
 import com.devsync.common.exception.BadRequestException;
 import com.devsync.common.exception.ResourceNotFoundException;
-import com.devsync.execution.client.Judge0Client;
-import com.devsync.execution.client.Judge0Client.Judge0Result;
 import com.devsync.execution.client.OnlineCompilerClient;
+import com.devsync.execution.dto.ExecutionProviderResult;
 import com.devsync.execution.dto.ExecutionRequest;
 import com.devsync.execution.dto.ExecutionResponse;
 import com.devsync.execution.exception.RateLimitExceededException;
@@ -32,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ExecutionService {
 
-    private final Judge0Client judge0Client;
     private final OnlineCompilerClient onlineCompilerClient;
     private final ExecutionHistoryRepository executionHistoryRepository;
     private final UserRepository userRepository;
@@ -42,7 +40,6 @@ public class ExecutionService {
     private final ConcurrentHashMap<UUID, Deque<Instant>> rateLimitWindows = new ConcurrentHashMap<>();
 
     public ExecutionService(
-        Judge0Client judge0Client,
         OnlineCompilerClient onlineCompilerClient,
         ExecutionHistoryRepository executionHistoryRepository,
         UserRepository userRepository,
@@ -50,7 +47,6 @@ public class ExecutionService {
         ProjectAuthorizationService projectAuthorizationService,
         AppProperties appProperties
     ) {
-        this.judge0Client = judge0Client;
         this.onlineCompilerClient = onlineCompilerClient;
         this.executionHistoryRepository = executionHistoryRepository;
         this.userRepository = userRepository;
@@ -64,9 +60,9 @@ public class ExecutionService {
         enforceRateLimit(userId);
 
         String normalizedLang = normalizeLanguage(request.language());
-        int judge0LangId = resolveJudge0LanguageId(normalizedLang);
+        int compilerCode = resolveCompilerNumericCode(normalizedLang);
 
-        AppProperties.Judge0 cfg = appProperties.getJudge0();
+        AppProperties.Execution cfg = appProperties.getExecution();
         if (request.sourceCode().getBytes(StandardCharsets.UTF_8).length > cfg.getMaxSourceBytes()) {
             throw new BadRequestException(
                 "Source code exceeds maximum size limit of " + cfg.getMaxSourceBytes() + " bytes"
@@ -96,19 +92,17 @@ public class ExecutionService {
             project = projectAuthorizationService.requireMembership(request.projectId(), userId).getProject();
         }
 
-        Judge0Result result = useOnlineCompiler()
-            ? onlineCompilerClient.execute(normalizedLang, request.sourceCode(), stdin)
-            : judge0Client.submitAndAwait(judge0LangId, request.sourceCode(), stdin);
+        ExecutionProviderResult result = onlineCompilerClient.execute(normalizedLang, request.sourceCode(), stdin);
 
         ExecutionHistory history = new ExecutionHistory(
             project,
             file,
             user,
             normalizedLang,
-            judge0LangId,
+            compilerCode,
             request.sourceCode(),
             stdin,
-            result.token(),
+            result.providerToken(),
             result.statusId(),
             result.statusDescription(),
             result.stdout(),
@@ -152,7 +146,7 @@ public class ExecutionService {
     }
 
     private void enforceRateLimit(UUID userId) {
-        int limit = Math.max(1, appProperties.getJudge0().getRateLimitPerMinute());
+        int limit = Math.max(1, appProperties.getExecution().getRateLimitPerMinute());
         Deque<Instant> timestamps = rateLimitWindows.computeIfAbsent(userId, ignored -> new ArrayDeque<>());
         Instant now = Instant.now();
         Instant cutoff = now.minusSeconds(60);
@@ -186,29 +180,13 @@ public class ExecutionService {
         };
     }
 
-    private int resolveJudge0LanguageId(String normalizedLang) {
-        AppProperties.Judge0 cfg = appProperties.getJudge0();
+    private static int resolveCompilerNumericCode(String normalizedLang) {
         return switch (normalizedLang) {
-            case "java" -> cfg.getJavaLanguageId();
-            case "python" -> cfg.getPythonLanguageId();
-            case "c" -> cfg.getCLanguageId();
-            case "cpp" -> cfg.getCppLanguageId();
-            default -> throw new BadRequestException("Unsupported execution language");
+            case "java" -> 1;
+            case "python" -> 2;
+            case "c" -> 3;
+            case "cpp" -> 4;
+            default -> 0;
         };
-    }
-
-    private boolean useOnlineCompiler() {
-        String provider = appProperties.getExecution().getProvider();
-        if (provider != null) {
-            String normalized = provider.trim().toLowerCase(Locale.ROOT);
-            if ("onlinecompiler".equals(normalized)) {
-                return true;
-            }
-            if ("judge0".equals(normalized)) {
-                return false;
-            }
-        }
-        String onlineCompilerKey = appProperties.getOnlineCompiler().getApiKey();
-        return onlineCompilerKey != null && !onlineCompilerKey.isBlank();
     }
 }

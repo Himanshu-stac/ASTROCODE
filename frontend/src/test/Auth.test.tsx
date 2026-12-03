@@ -14,7 +14,7 @@ vi.mock('@monaco-editor/react', () => ({
 const sampleUser = {
   id: '11111111-1111-1111-1111-111111111111',
   username: 'alice_dev',
-  email: 'alice@devsync.dev',
+  email: 'alice@astrocode.dev',
   fullName: 'Alice Mercer',
   bio: 'Full-stack engineer',
   avatarUrl: null,
@@ -23,13 +23,13 @@ const sampleUser = {
   updatedAt: '2026-12-01T00:00:00Z',
 };
 
-describe('DevSync Phase 2 Authentication UI', () => {
+describe('ASTROCODE Phase 2 Authentication UI', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',
@@ -56,7 +56,7 @@ describe('DevSync Phase 2 Authentication UI', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Sign in to DevSync/i)).toBeInTheDocument();
+      expect(screen.getByText(/Sign in to ASTROCODE/i)).toBeInTheDocument();
     });
   });
 
@@ -88,14 +88,14 @@ describe('DevSync Phase 2 Authentication UI', () => {
 
     // Fill and submit valid login
     fireEvent.change(screen.getByLabelText(/Email or Username/i), {
-      target: { value: 'alice@devsync.dev' },
+      target: { value: 'alice@astrocode.dev' },
     });
     fireEvent.change(passwordInput, { target: { value: 'StrongPass123' } });
     fireEvent.click(submitSignIn());
 
     await waitFor(() => {
       expect(loginSpy).toHaveBeenCalledWith({
-        identifier: 'alice@devsync.dev',
+        identifier: 'alice@astrocode.dev',
         password: 'StrongPass123',
       });
       expect(screen.getByText(/Welcome back, Alice Mercer/i)).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe('DevSync Phase 2 Authentication UI', () => {
       target: { value: 'alice_dev' },
     });
     fireEvent.change(screen.getByLabelText(/^Email$/i), {
-      target: { value: 'alice@devsync.dev' },
+      target: { value: 'alice@astrocode.dev' },
     });
     fireEvent.change(screen.getByLabelText(/^Password$/i), {
       target: { value: 'StrongPass123' },
@@ -169,7 +169,7 @@ describe('DevSync Phase 2 Authentication UI', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Sign Out/i }).at(-1)!);
     await waitFor(() => {
       expect(logoutSpy).toHaveBeenCalled();
-      expect(screen.getByText(/Sign in to DevSync/i)).toBeInTheDocument();
+      expect(screen.getByText(/Sign in to ASTROCODE/i)).toBeInTheDocument();
     });
   });
 });

@@ -170,7 +170,7 @@ export function GitHubImportModal({ open, onClose, onImported }: GitHubImportMod
                 Import Repository from GitHub
               </h2>
               <p className="text-[11px] text-content-secondary">
-                Select a repository, inspect files &amp; branches, and load it into a DevSync workspace.
+                Select a repository, inspect files &amp; branches, and load it into an ASTROCODE workspace.
               </p>
             </div>
           </div>
@@ -274,7 +274,7 @@ export function GitHubImportModal({ open, onClose, onImported }: GitHubImportMod
               <div className="flex flex-1 flex-col overflow-hidden">
                 <div className="grid gap-3 border-b border-border-subtle bg-canvas p-3 sm:grid-cols-2">
                   <Input
-                    label="DevSync Project Name"
+                    label="ASTROCODE Project Name"
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                   />
@@ -370,7 +370,7 @@ export function GitHubImportModal({ open, onClose, onImported }: GitHubImportMod
               loading={importing}
               onClick={() => void handleImport()}
             >
-              Load into DevSync
+              Load into ASTROCODE
             </Button>
           </div>
         </div>

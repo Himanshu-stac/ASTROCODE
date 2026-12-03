@@ -17,7 +17,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
       <div className="flex min-h-screen items-center justify-center bg-canvas text-content-secondary">
         <div className="flex items-center gap-2.5 text-sm">
           <Loader2 className="h-4 w-4 animate-spin text-accent-primary" />
-          <span>Verifying session...</span>
+          <span>Verifying ASTROCODE session...</span>
         </div>
       </div>
     );

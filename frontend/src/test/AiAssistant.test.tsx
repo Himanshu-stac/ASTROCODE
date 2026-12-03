@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiAssistantPanel } from '../components/ai/AiAssistantPanel';
 import * as api from '../lib/api';
 
-describe('DevSync Phase 9 AI Assistant Panel', () => {
+describe('ASTROCODE AI Assistant Panel', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({

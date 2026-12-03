@@ -272,8 +272,10 @@ export interface ExecutionResult {
   stdout: string | null;
   stderr: string | null;
   compileOutput: string | null;
+  compileError?: string | null;
   executionTime: string | null;
   memoryUsageKb: number | null;
+  memory?: number | null;
   timedOut: boolean;
   createdAt: string;
 }
@@ -578,4 +580,153 @@ export interface RestoreVersionResponse {
   deletedFilesCount: number;
   restoreSnapshot: VersionSummary;
   preRestoreSnapshot: VersionSummary | null;
+}
+
+export type InterviewStatus = 'SCHEDULED' | 'ACTIVE' | 'COMPLETED';
+export type InterviewRole = 'INTERVIEWER' | 'CANDIDATE';
+export type TimerStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'ENDED';
+export type InterviewRecommendation =
+  | 'STRONG_HIRE'
+  | 'HIRE'
+  | 'LEAN_HIRE'
+  | 'NO_HIRE'
+  | 'PENDING';
+
+export interface InterviewParticipant {
+  userId: string;
+  username: string;
+  fullName: string;
+  role: InterviewRole;
+  online: boolean;
+  joinedAt: string;
+}
+
+export interface InterviewInvitation {
+  id: string;
+  token: string;
+  invitedEmail: string | null;
+  revoked: boolean;
+  usedAt: string | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface InterviewSubmission {
+  id: string;
+  submittedById: string;
+  submittedByUsername: string;
+  submittedByName: string;
+  language: string;
+  fileName: string;
+  sourceCode: string;
+  stdin: string | null;
+  executionStatus: string | null;
+  stdout: string | null;
+  stderr: string | null;
+  compileOutput: string | null;
+  executionTime: string | null;
+  memoryUsageKb: number | null;
+  elapsedSeconds: number;
+  submittedAt: string;
+}
+
+export interface InterviewNote {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  authorName: string;
+  category: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InterviewSummaryListItem {
+  id: string;
+  projectId: string;
+  title: string;
+  roomCode: string;
+  problemTitle: string;
+  defaultLanguage: string;
+  status: InterviewStatus;
+  timerStatus: TimerStatus;
+  durationSeconds: number;
+  remainingSeconds: number;
+  currentUserRole: InterviewRole;
+  participantCount: number;
+  submissionCount: number;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+export interface InterviewDetail {
+  id: string;
+  projectId: string;
+  solutionFileId: string | null;
+  title: string;
+  roomCode: string;
+  problemTitle: string;
+  problemDescription: string;
+  defaultLanguage: string;
+  status: InterviewStatus;
+  timerStatus: TimerStatus;
+  durationSeconds: number;
+  remainingSeconds: number;
+  timerStartedAt: string | null;
+  currentUserRole: InterviewRole;
+  recommendation: InterviewRecommendation | null;
+  overallScore: number | null;
+  summaryText: string | null;
+  participants: InterviewParticipant[];
+  invitations: InterviewInvitation[];
+  submissions: InterviewSubmission[];
+  notes: InterviewNote[];
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+}
+
+export interface InterviewReport {
+  sessionId: string;
+  title: string;
+  roomCode: string;
+  problemTitle: string;
+  defaultLanguage: string;
+  status: InterviewStatus;
+  viewerRole: InterviewRole;
+  durationSeconds: number;
+  elapsedSeconds: number;
+  submissionCount: number;
+  recommendation: InterviewRecommendation | null;
+  overallScore: number | null;
+  summaryText: string | null;
+  participants: InterviewParticipant[];
+  submissions: InterviewSubmission[];
+  privateNotes: InterviewNote[];
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateInterviewPayload {
+  title: string;
+  problemTitle: string;
+  problemDescription: string;
+  defaultLanguage?: string;
+  starterCode?: string;
+  durationMinutes?: number;
+  invitedEmail?: string;
+}
+
+export interface SubmitInterviewSolutionPayload {
+  language: string;
+  fileName?: string;
+  sourceCode: string;
+  stdin?: string;
+  executionStatus?: string;
+  stdout?: string;
+  stderr?: string;
+  compileOutput?: string;
+  executionTime?: string;
+  memoryUsageKb?: number;
 }

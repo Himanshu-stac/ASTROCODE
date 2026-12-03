@@ -33,7 +33,7 @@ public class HealthController {
 
         HealthResponse response = new HealthResponse(
             overallStatus,
-            "devsync-backend",
+            "astrocode-backend",
             appProperties.getVersion(),
             dbStatus,
             Instant.now()

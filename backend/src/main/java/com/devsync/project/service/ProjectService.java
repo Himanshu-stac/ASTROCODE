@@ -198,12 +198,12 @@ public class ProjectService {
             default -> "Main.java";
         };
         String starterBody = switch (lang) {
-            case "python" -> "def main():\n    print(\"Hello from DevSync\")\n\nif __name__ == \"__main__\":\n    main()\n";
-            case "c" -> "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello from DevSync\\n\");\n    return 0;\n}\n";
-            case "cpp" -> "#include <iostream>\n\nint main() {\n    std::cout << \"Hello from DevSync\" << std::endl;\n    return 0;\n}\n";
-            case "javascript" -> "console.log('Hello from DevSync');\n";
-            case "typescript" -> "const greeting: string = 'Hello from DevSync';\nconsole.log(greeting);\n";
-            default -> "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello from DevSync\");\n    }\n}\n";
+            case "python" -> "def main():\n    print(\"Hello from ASTROCODE\")\n\nif __name__ == \"__main__\":\n    main()\n";
+            case "c" -> "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello from ASTROCODE\\n\");\n    return 0;\n}\n";
+            case "cpp" -> "#include <iostream>\n\nint main() {\n    std::cout << \"Hello from ASTROCODE\" << std::endl;\n    return 0;\n}\n";
+            case "javascript" -> "console.log('Hello from ASTROCODE');\n";
+            case "typescript" -> "const greeting: string = 'Hello from ASTROCODE';\nconsole.log(greeting);\n";
+            default -> "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello from ASTROCODE\");\n    }\n}\n";
         };
         fileRepository.save(new ProjectFile(project, srcFolder, fileName, FileNodeType.FILE, lang, starterBody, owner));
         fileRepository.save(new ProjectFile(
@@ -212,7 +212,7 @@ public class ProjectService {
             "README.md",
             FileNodeType.FILE,
             "markdown",
-            "# " + project.getName() + "\n\nCreated with DevSync.\n",
+            "# " + project.getName() + "\n\nCreated with ASTROCODE — CHILL, PILL and CODE.\n",
             owner
         ));
     }

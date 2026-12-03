@@ -73,18 +73,18 @@ export function IdeTopToolbar({
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3">
-      {/* Left: DevSync logo + Project Name + CRDT Room Status */}
+      {/* Left: ASTROCODE logo + Project Name + CRDT Room Status */}
       <div className="flex min-w-0 items-center gap-2.5">
         <Link
           to="/dashboard"
-          title="Back to DevSync Dashboard"
+          title="Back to ASTROCODE Dashboard"
           className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-panel"
         >
           <div className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-primary/40 bg-accent-primary/15 text-accent-primary">
             <Code2 className="h-4 w-4" />
           </div>
           <span className="hidden text-sm font-semibold tracking-tight text-content-primary sm:inline">
-            DevSync
+            ASTROCODE
           </span>
         </Link>
 

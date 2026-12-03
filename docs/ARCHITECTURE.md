@@ -1,9 +1,9 @@
-# DevSync — System Architecture
+# ASTROCODE — System Architecture
 
-> **Status:** Phase 0 Approved Baseline | **Phase 1 Initialization in Progress**
+> Tagline: **"CHILL, PILL and CODE"** | **Production-Refactored Architecture Baseline**
 
 ## 1. Architectural Style
-DevSync uses a **modular monolith** architecture for the core business backend (Spring Boot), paired with a decoupled **React + TypeScript** SPA frontend and dedicated real-time/execution infrastructure:
+ASTROCODE uses a **modular monolith** architecture for the core business backend (Spring Boot), paired with a decoupled **React + TypeScript** SPA frontend and dedicated real-time/execution infrastructure:
 
 - **Frontend (`frontend/`)**: React 18/19 + TypeScript + Vite + Tailwind CSS + Monaco Editor + Zustand + Axios + Yjs client (`yjs`, `y-websocket`).
 - **Primary Business Backend (`backend/`)**: Java (JDK 21 target / JDK 25 runtime) + Spring Boot `3.5.7` + Spring Security + Spring Data JPA + Spring WebSocket + Spring Validation + Spring Boot Actuator + Flyway.
@@ -13,7 +13,7 @@ DevSync uses a **modular monolith** architecture for the core business backend (
   - **Presence, Chat & WebRTC Signaling**: Spring WebSocket (STOMP / native WebSocket with JWT handshake validation).
   - **Audio / Video / Screen Share**: WebRTC peer mesh for 1:1 and small rooms using configurable STUN/TURN servers, abstracted behind a signaling interface ready for future SFU (e.g., LiveKit) scaling.
 - **External Integrations (Backend-Mediated)**:
-  - **Code Execution**: Judge0 API (REST submission + polling/callback) with strict rate limits, size limits, CPU/memory bounds, and optional self-hosted Docker runner profile.
+  - **Code Execution**: **OnlineCompiler.io API** (`/api/run-code-sync/`) as the sole external execution provider behind strict backend validation, size limits, timeouts, and per-user rate limiting (all `ONLINECOMPILER_API_KEY` credentials remain strictly on the Spring Boot backend).
   - **AI Coding Assistant**: Configurable LLM provider (`openai`, `anthropic`, `gemini`, or local dev mock adapter when key absent) mediated exclusively by Spring Boot so API keys never reach the browser.
   - **Version Control**: GitHub OAuth 2.0 + GitHub REST API with encrypted server-side token storage.
 
@@ -33,7 +33,7 @@ DevSync uses a **modular monolith** architecture for the core business backend (
 |  - Project & File Service         |   |  - Awareness / Cursors    |
 |  - Room & Interview Service       |   |  - Debounced Persistence  |
 |  - Chat & WebRTC Signaling (WS)   |   +-------------+-------------+
-|  - Execution Proxy (Judge0)       |                 |
+|  - Execution (OnlineCompiler.io)  |                 |
 |  - AI Service (Configurable LLM)  |                 |
 |  - GitHub OAuth & Sync Service    |                 |
 |  - Version Snapshot Service       |                 |
@@ -65,7 +65,7 @@ DEVSYNC/
 │       │   │   ├── project/             # (Phase 3) Projects, File explorer, ProjectMembers
 │       │   │   ├── collaboration/       # (Phase 5) Document persistence & Yjs snapshots
 │       │   │   ├── room/                # (Phase 6) CodingRooms, Invitations, Chat, Presence
-│       │   │   ├── execution/           # (Phase 7) Judge0 client, ExecutionHistory, RateLimit
+│       │   │   ├── execution/           # ExecutionController, ExecutionService, OnlineCompilerClient, RateLimit
 │       │   │   ├── signaling/           # (Phase 8) WebRTC signaling over WebSocket
 │       │   │   ├── ai/                  # (Phase 9) LLM provider abstraction & AI conversations
 │       │   │   ├── github/              # (Phase 10) GitHub OAuth & repo sync
@@ -101,8 +101,8 @@ DEVSYNC/
 ```
 
 ## 4. Key Security & Scalability Decisions
-1. **Zero Secret Exposure**: Judge0 keys, LLM API keys, JWT secrets, and GitHub OAuth secrets remain strictly in backend environment variables.
-2. **Isolated Code Execution**: User code never runs inside the Spring Boot JVM; all execution is delegated to Judge0 with strict CPU/memory/payload limits and per-user rate limiting.
+1. **Zero Secret Exposure**: `ONLINECOMPILER_API_KEY`, LLM API keys, JWT secrets, and GitHub OAuth secrets remain strictly in backend environment variables.
+2. **External Execution Isolation**: User code never runs inside the Spring Boot JVM; all execution is delegated to **OnlineCompiler.io** with source/stdin size bounds, request timeouts, and per-user sliding-window rate limiting.
 3. **CRDT Over Keystroke Broadcast**: Simultaneous editing uses Yjs CRDT state vectors (`y-websocket`), preventing overwrite races and enabling clean offline reconnection.
 4. **Efficient Version Storage**: Debounced binary Yjs state updates + explicit human-readable `version_snapshots` avoid per-keystroke database bloat.
 5. **Strict RBAC + Room ACLs**: Global roles (`USER`, `ROOM_OWNER`, `INTERVIEWER`, `ADMIN`) plus room-level roles (`OWNER`, `EDITOR`, `VIEWER`, `INTERVIEWER`) enforced server-side on REST, WebSocket, and Yjs auth hooks.
@@ -158,3 +158,17 @@ DEVSYNC/
 2. **Authorized Restore & Real-Time CRDT / Room Re-Sync**:
    - `VersionService.restoreVersion` strictly enforces `OWNER` or `EDITOR` role, records a `PRE_RESTORE` safety checkpoint when uncommitted workspace differences exist, restores files, deletes post-target files, clears stale `document_updates` rows, records a `RESTORE` audit snapshot, and publishes `ProjectVersionRestoredEvent` after DB commit.
    - `YjsDocumentService` cancels pending CRDT flush buffers and closes active Yjs WebSocket sessions (`4409` for restored files, `4404` for deleted files), while `RoomRealtimeService` broadcasts `VERSION_RESTORED` over `/ws/rooms/{roomId}` so `CodeEditorPane`, `ProjectWorkspacePage`, and `RoomWorkspacePage` remount cleanly with the restored project state.
+
+## 10. Collaborative Technical Interview Rooms Architecture (Phase 12)
+1. **Isolated Interview Project & Role Enforcement (`V10__interview_rooms.sql`)**:
+   - Creating an interview (`InterviewService.createSession`) provisions a dedicated backing `Project` and starter solution `ProjectFile`, assigns the creator as `INTERVIEWER` (`ProjectRole.OWNER`), issues a single-use/time-bounded `InterviewInvitation` token + room code (`INT-...`), and sets up a countdown timer (`durationSeconds`, `timerStatus`).
+   - Joining via invitation link or room code assigns the joining user as `CANDIDATE` (`ProjectRole.EDITOR` on the backing project while the session is active, automatically downgraded to read-only `ProjectRole.VIEWER` upon `endSession`).
+2. **Real-Time Sync Without Note Leakage (`/ws/interviews/{sessionId}`)**:
+   - `InterviewHandshakeInterceptor` enforces JWT + active `InterviewParticipant` membership on WebSocket upgrade.
+   - `InterviewRealtimeService` pushes `INTERVIEW_PRESENCE`, `INTERVIEW_TIMER_UPDATED`, `INTERVIEW_PROBLEM_UPDATED`, `INTERVIEW_PARTICIPANT_JOINED`, `INTERVIEW_SUBMISSION_CREATED`, and `INTERVIEW_ENDED` frames.
+   - Private interviewer notes (`interview_notes`) and evaluation scores/recommendations are strictly gated by `requireInterviewer` (`403 Forbidden` for `CANDIDATE` and non-participants), omitted from `CANDIDATE` REST responses (`InterviewDetailDto`, `InterviewReportDto`), and never emitted over WebSocket.
+
+## 11. Security Hardening & Production Runtime (Phase 13)
+- **Production JWT Guard**: `JwtService` fails startup under Spring `prod` profile if `JWT_SECRET` is missing, shorter than 32 bytes, or matches default development/placeholder strings.
+- **Reverse-Proxy & Transport Hardening**: `server.forward-headers-strategy: native` honors TLS termination headers (`X-Forwarded-Proto`, `X-Forwarded-For`), while `frontend/nginx.conf` and `deploy/nginx-https.conf` apply security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS) and `3600s` WebSocket proxy timeouts across `/ws/yjs/*`, `/ws/rooms/*`, and `/ws/interviews/*`.
+- **Container Network Isolation**: `docker-compose.yml` forwards runtime env configuration explicitly and binds host PostgreSQL (`5432`) and Spring Boot (`8080`) ports to `127.0.0.1` by default behind the reverse proxy.

@@ -41,10 +41,10 @@ export function Navbar({ showSidebarToggle = false }: NavbarProps) {
             <Code2 className="h-4 w-4" />
           </div>
           <span className="text-sm font-semibold tracking-tight text-content-primary">
-            DevSync
+            ASTROCODE
           </span>
-          <Badge variant="default" className="hidden sm:inline-flex font-mono text-[11px]">
-            v0.1.0
+          <Badge variant="default" className="hidden sm:inline-flex font-mono text-[10px]">
+            CHILL, PILL and CODE
           </Badge>
         </Link>
 

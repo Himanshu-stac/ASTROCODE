@@ -1,14 +1,14 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: devsync-postgres
+    container_name: astrocode-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-devsync}
       POSTGRES_USER: ${POSTGRES_USER:-devsync}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsync_dev_password}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${HOST_BIND:-127.0.0.1}:${DB_PORT:-5432}:5432"
     volumes:
       - devsync_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +21,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: devsync-backend
+    container_name: astrocode-backend
     restart: unless-stopped
     depends_on:
       postgres:
@@ -35,8 +35,40 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-devsync}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsync_dev_password}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:-devsync-local-dev-secret-key-please-override-in-prod-at-least-64-bytes-long!!}
+      JWT_ACCESS_EXPIRATION_MS: ${JWT_ACCESS_EXPIRATION_MS:-900000}
+      JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS:-604800000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ONLINECOMPILER_API_URL: ${ONLINECOMPILER_API_URL:-https://api.onlinecompiler.io}
+      ONLINECOMPILER_API_KEY: ${ONLINECOMPILER_API_KEY:-}
+      ONLINECOMPILER_CONNECT_TIMEOUT_MS: ${ONLINECOMPILER_CONNECT_TIMEOUT_MS:-5000}
+      ONLINECOMPILER_REQUEST_TIMEOUT_MS: ${ONLINECOMPILER_REQUEST_TIMEOUT_MS:-15000}
+      ONLINECOMPILER_JAVA_COMPILER: ${ONLINECOMPILER_JAVA_COMPILER:-openjdk-25}
+      ONLINECOMPILER_PYTHON_COMPILER: ${ONLINECOMPILER_PYTHON_COMPILER:-python-3.14}
+      ONLINECOMPILER_C_COMPILER: ${ONLINECOMPILER_C_COMPILER:-gcc-15}
+      ONLINECOMPILER_CPP_COMPILER: ${ONLINECOMPILER_CPP_COMPILER:-g++-15-cpp20}
+      EXECUTION_MAX_SOURCE_BYTES: ${EXECUTION_MAX_SOURCE_BYTES:-65536}
+      EXECUTION_MAX_STDIN_BYTES: ${EXECUTION_MAX_STDIN_BYTES:-16384}
+      EXECUTION_RATE_LIMIT_PER_MIN: ${EXECUTION_RATE_LIMIT_PER_MIN:-20}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_RATE_LIMIT_PER_MIN: ${AI_RATE_LIMIT_PER_MIN:-15}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI:-http://localhost:3000/github/callback}
+      GITHUB_SCOPES: ${GITHUB_SCOPES:-repo}
+      GITHUB_TOKEN_ENCRYPTION_KEY: ${GITHUB_TOKEN_ENCRYPTION_KEY:-}
+      WEBRTC_STUN_URL: ${WEBRTC_STUN_URL:-stun:stun.l.google.com:19302}
+      WEBRTC_TURN_URL: ${WEBRTC_TURN_URL:-}
+      WEBRTC_TURN_USERNAME: ${WEBRTC_TURN_USERNAME:-}
+      WEBRTC_TURN_CREDENTIAL: ${WEBRTC_TURN_CREDENTIAL:-}
+      WEBRTC_MODE: ${WEBRTC_MODE:-mesh}
+      WEBRTC_MAX_MESH_PARTICIPANTS: ${WEBRTC_MAX_MESH_PARTICIPANTS:-6}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
     ports:
-      - "${SERVER_PORT:-8080}:8080"
+      - "${HOST_BIND:-127.0.0.1}:${SERVER_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP || exit 1"]
       interval: 15s
@@ -50,13 +82,18 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api
-    container_name: devsync-frontend
+    container_name: astrocode-frontend
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
 volumes:
   devsync_pgdata:

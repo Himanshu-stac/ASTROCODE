@@ -39,8 +39,9 @@ public class ExecutionHistory {
     @Column(nullable = false, length = 30)
     private String language;
 
+    // Preserved legacy DB column mapping for V6__execution_history.sql schema compatibility
     @Column(name = "judge0_language_id", nullable = false)
-    private int judge0LanguageId;
+    private int compilerLanguageCode;
 
     @Column(name = "source_code", nullable = false, columnDefinition = "TEXT")
     private String sourceCode;
@@ -48,8 +49,9 @@ public class ExecutionHistory {
     @Column(columnDefinition = "TEXT")
     private String stdin;
 
+    // Preserved legacy DB column mapping for V6__execution_history.sql schema compatibility
     @Column(name = "judge0_token", length = 120)
-    private String judge0Token;
+    private String providerToken;
 
     @Column(name = "status_id")
     private Integer statusId;
@@ -85,10 +87,10 @@ public class ExecutionHistory {
         ProjectFile file,
         User user,
         String language,
-        int judge0LanguageId,
+        int compilerLanguageCode,
         String sourceCode,
         String stdin,
-        String judge0Token,
+        String providerToken,
         Integer statusId,
         String statusDescription,
         String stdout,
@@ -102,10 +104,10 @@ public class ExecutionHistory {
         this.file = file;
         this.user = user;
         this.language = language;
-        this.judge0LanguageId = judge0LanguageId;
+        this.compilerLanguageCode = compilerLanguageCode;
         this.sourceCode = sourceCode;
         this.stdin = stdin;
-        this.judge0Token = judge0Token;
+        this.providerToken = providerToken;
         this.statusId = statusId;
         this.statusDescription = statusDescription;
         this.stdout = stdout;
@@ -141,8 +143,8 @@ public class ExecutionHistory {
         return language;
     }
 
-    public int getJudge0LanguageId() {
-        return judge0LanguageId;
+    public int getCompilerLanguageCode() {
+        return compilerLanguageCode;
     }
 
     public String getSourceCode() {
@@ -153,8 +155,8 @@ public class ExecutionHistory {
         return stdin;
     }
 
-    public String getJudge0Token() {
-        return judge0Token;
+    public String getProviderToken() {
+        return providerToken;
     }
 
     public Integer getStatusId() {

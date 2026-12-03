@@ -1,4 +1,6 @@
-# DevSync — Deployment Guide
+# ASTROCODE — Deployment Guide
+
+> Tagline: **"CHILL, PILL and CODE"**
 
 ## 1. Prerequisites
 - Java 21+ (verified on JDK 25.0.2 with `--release 21`)
@@ -10,22 +12,54 @@
    ```bash
    cp .env.example .env
    ```
-2. Update database credentials and secrets before deploying outside local development.
+2. Replace all placeholder secrets before deploying outside local development:
+   - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`: Dedicated PostgreSQL credentials.
+   - `JWT_SECRET`: Unique random 256-bit+ secret (enforced at startup by `JwtService` whenever `SPRING_PROFILES_ACTIVE=prod`).
+   - `GITHUB_TOKEN_ENCRYPTION_KEY`: Dedicated secret for encrypting stored GitHub OAuth tokens independently of `JWT_SECRET`.
+   - `COOKIE_SECURE=true`: Required in HTTPS deployments so `devsync_refresh` cookies carry the `Secure` attribute.
+   - `CORS_ALLOWED_ORIGINS`: Exact production origin (e.g., `https://devsync.example.com`).
+3. Configure external integrations as needed:
+   - **Code Execution**: **OnlineCompiler.io API** is the sole execution provider: set `ONLINECOMPILER_API_KEY` (required for live runs) and optional `ONLINECOMPILER_API_URL`, `ONLINECOMPILER_JAVA_COMPILER`, `ONLINECOMPILER_PYTHON_COMPILER`, `ONLINECOMPILER_C_COMPILER`, `ONLINECOMPILER_CPP_COMPILER`.
+   - **AI Assistant**: `AI_PROVIDER` (`mock` | `openai` | `gemini` | `anthropic`), `AI_API_KEY`, `AI_MODEL`, optional `AI_API_URL`.
+   - **GitHub OAuth**: Register a GitHub OAuth App with callback `https://astrocode.example.com/github/callback` and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI`, and `GITHUB_SCOPES=repo`.
+   - **WebRTC NAT Traversal / SFU**: Set `WEBRTC_STUN_URL`, `WEBRTC_TURN_URL` (`turns:...`), `WEBRTC_TURN_USERNAME`, `WEBRTC_TURN_CREDENTIAL`, and optional `WEBRTC_MODE=livekit` + `LIVEKIT_URL`.
 
 ## 3. Local Development Startup
-
-### Option A: PostgreSQL in Docker + Local Backend & Frontend
 ```bash
 docker compose up -d postgres
-cd backend && ./mvnw spring-boot:run
-cd frontend && npm run dev
+mvn -f backend/pom.xml spring-boot:run
+npm --prefix frontend run dev -- --port 5173
 ```
-
-### Option B: Full Containerized Stack
-```bash
-docker compose up --build -d
-```
-- Frontend: `http://localhost:3000` (Docker) or `http://localhost:5173` (Vite dev)
+- Frontend: `http://localhost:5173`
 - Backend API: `http://localhost:8080`
-- Health check: `http://localhost:8080/api/health`
-- Actuator health: `http://localhost:8080/actuator/health`
+
+## 4. Containerized Stack (`docker-compose.yml`)
+1. `docker compose config` validates service orchestration (`postgres` -> `backend` -> `frontend`).
+2. `docker-compose.yml` binds PostgreSQL (`5432`) and Spring Boot (`8080`) to `127.0.0.1` by default (`HOST_BIND=127.0.0.1`) so external requests enter through Nginx (`3000:80`).
+3. Build and boot containers:
+   ```bash
+   docker compose up --build -d
+   ```
+   *Note: If your host network sits behind a corporate TLS inspection proxy, add your root CA certificate to Docker Desktop / the build environment so `docker.io` base image pulls (`eclipse-temurin`, `node`, `nginx`) succeed.*
+
+## 5. Production JAR + Static Preview Mode (Non-Docker Host Deployment)
+```bash
+mvn -f backend/pom.xml -DskipTests package
+npm --prefix frontend run build
+```
+Run the backend with `SPRING_PROFILES_ACTIVE=prod` and `.env` variables exported:
+```bash
+java -jar backend/target/devsync-backend-0.1.0-SNAPSHOT.jar
+```
+Serve `frontend/dist` behind Nginx using [frontend/nginx.conf](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/frontend/nginx.conf).
+
+## 6. HTTPS, Reverse Proxy & WebSockets
+Browsers require HTTPS for `COOKIE_SECURE=true` and WebRTC camera/microphone/screen capture outside localhost.
+- Terminate TLS (Let's Encrypt / cloud ACM) using [deploy/nginx-https.conf](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/deploy/nginx-https.conf).
+- Keep `server.forward-headers-strategy: native` (configured in `application.yml`).
+- Ensure `Upgrade` / `Connection: upgrade` and `proxy_read_timeout 3600s` / `proxy_send_timeout 3600s` remain enabled on `/ws/` for `/ws/yjs/*`, `/ws/rooms/*`, and `/ws/interviews/*`.
+
+## 7. Health Checks & Backups
+- API & Database readiness: `GET /api/health` (`{"status":"UP","database":"UP"}`)
+- Spring Actuator probes: `GET /actuator/health`
+- Persist and snapshot the `devsync_pgdata` Docker volume (or point `DB_HOST` to managed PostgreSQL with automated point-in-time recovery). Flyway migrations `V1`–`V10` execute automatically on startup.

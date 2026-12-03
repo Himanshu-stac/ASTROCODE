@@ -26,10 +26,10 @@ import { Modal } from '../components/ui/Modal';
 import { useAppStore } from '../store/useAppStore';
 
 const SANDBOX_TEMPLATES: Record<'java' | 'python' | 'c' | 'cpp', string> = {
-  java: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("DevSync Workspace Ready");\n    }\n}\n`,
-  python: `def main():\n    print("DevSync Workspace Ready")\n\nif __name__ == "__main__":\n    main()\n`,
-  c: `#include <stdio.h>\n\nint main(void) {\n    printf("DevSync Workspace Ready\\n");\n    return 0;\n}\n`,
-  cpp: `#include <iostream>\n\nint main() {\n    std::cout << "DevSync Workspace Ready" << std::endl;\n    return 0;\n}\n`,
+  java: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("ASTROCODE Workspace Ready");\n    }\n}\n`,
+  python: `def main():\n    print("ASTROCODE Workspace Ready")\n\nif __name__ == "__main__":\n    main()\n`,
+  c: `#include <stdio.h>\n\nint main(void) {\n    printf("ASTROCODE Workspace Ready\\n");\n    return 0;\n}\n`,
+  cpp: `#include <iostream>\n\nint main() {\n    std::cout << "ASTROCODE Workspace Ready" << std::endl;\n    return 0;\n}\n`,
 };
 
 export function WorkspaceShellPage() {
@@ -37,7 +37,7 @@ export function WorkspaceShellPage() {
   const [language, setLanguage] = useState<'java' | 'python' | 'c' | 'cpp'>('java');
   const [code, setCode] = useState<string>(SANDBOX_TEMPLATES.java);
   const [modalOpen, setModalOpen] = useState(false);
-  const [sampleInput, setSampleInput] = useState('devsync-core');
+  const [sampleInput, setSampleInput] = useState('astrocode-core');
 
   const {
     health,
@@ -65,7 +65,7 @@ export function WorkspaceShellPage() {
             <h1 className="text-xl font-semibold text-content-primary">
               {section === 'diagnostics' && 'System Health & Connectivity'}
               {section === 'editor' && 'Monaco Editor Sandbox'}
-              {section === 'design-system' && 'DevSync UI Design System'}
+              {section === 'design-system' && 'ASTROCODE UI Design System'}
             </h1>
             <p className="mt-1 text-xs text-content-secondary">
               Phase 1 verification shell for backend connectivity, Monaco rendering, and reusable UI primitives.
@@ -102,7 +102,7 @@ export function WorkspaceShellPage() {
                 <div className="flex justify-between border-b border-border-subtle pb-2">
                   <span className="text-content-secondary">Service</span>
                   <span className="font-mono text-content-primary">
-                    {health?.service ?? 'devsync-backend'}
+                    {health?.service ?? 'astrocode-backend'}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-border-subtle pb-2">
@@ -209,7 +209,7 @@ export function WorkspaceShellPage() {
             <div className="border-t border-border-subtle bg-surface px-4 py-3">
               <div className="flex items-center gap-2 text-xs text-content-secondary">
                 <Terminal className="h-3.5 w-3.5 text-accent-secondary" />
-                <span>Output Terminal (Judge0 integration scheduled for Phase 7)</span>
+                <span>Output Terminal (Powered by OnlineCompiler.io)</span>
               </div>
             </div>
           </Card>

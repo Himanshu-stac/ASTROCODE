@@ -14,8 +14,10 @@ public record ExecutionResponse(
     String stdout,
     String stderr,
     String compileOutput,
+    String compileError,
     String executionTime,
     Integer memoryUsageKb,
+    Integer memory,
     boolean timedOut,
     Instant createdAt
 ) {
@@ -30,7 +32,9 @@ public record ExecutionResponse(
             history.getStdout(),
             history.getStderr(),
             history.getCompileOutput(),
+            history.getCompileOutput(),
             history.getExecutionTime(),
+            history.getMemoryUsageKb(),
             history.getMemoryUsageKb(),
             history.isTimedOut(),
             history.getCreatedAt()

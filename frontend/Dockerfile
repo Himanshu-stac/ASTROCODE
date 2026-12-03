@@ -1,4 +1,4 @@
-# Multi-stage build for DevSync React + Vite Frontend
+# Multi-stage build for ASTROCODE React + Vite Frontend
 FROM node:22-alpine AS builder
 WORKDIR /app
 

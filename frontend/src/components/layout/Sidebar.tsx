@@ -16,8 +16,8 @@ const navItems: Array<{ id: WorkspaceSection; label: string; icon: typeof Activi
 ];
 
 const upcomingModules = [
-  { label: 'Yjs Collaboration', phase: 'Phase 5', icon: Blocks },
-  { label: 'Judge0 Execution', phase: 'Phase 7', icon: Cpu },
+  { label: 'Yjs Collaboration', phase: 'Active', icon: Blocks },
+  { label: 'OnlineCompiler.io Engine', phase: 'Active', icon: Cpu },
 ];
 
 export function Sidebar({ activeSection, onSelectSection }: SidebarProps) {
@@ -127,9 +127,9 @@ export function Sidebar({ activeSection, onSelectSection }: SidebarProps) {
       </div>
 
       <div className="rounded-md border border-border-subtle bg-canvas p-3">
-        <p className="text-xs font-medium text-content-primary">DevSync Phase 3</p>
+        <p className="text-xs font-medium text-content-primary">ASTROCODE</p>
         <p className="mt-1 text-[11px] leading-relaxed text-content-secondary">
-          Project management, collaborator ACLs, and hierarchical file explorer active.
+          CHILL, PILL and CODE — Collaborative IDE, AI assistant, GitHub sync & OnlineCompiler.io execution.
         </p>
       </div>
     </aside>

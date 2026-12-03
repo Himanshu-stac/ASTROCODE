@@ -87,7 +87,7 @@ function pickInitialFileId(files: ProjectFileNode[]): string | null {
   return anyFile ? anyFile.id : null;
 }
 
-const TAB_STORAGE_PREFIX = 'devsync:ide-tabs:';
+const TAB_STORAGE_PREFIX = 'astrocode:ide-tabs:';
 
 function readPersistedTabState(projectId: string): { openTabIds: string[]; selectedFileId: string | null } {
   try {

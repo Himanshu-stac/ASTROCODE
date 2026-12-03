@@ -27,7 +27,7 @@ public class ExecutionController {
         this.executionService = executionService;
     }
 
-    @PostMapping("/executions")
+    @PostMapping({"/executions", "/execution/run"})
     public ResponseEntity<ExecutionResponse> executeCode(
         @AuthenticationPrincipal DevSyncUserDetails principal,
         @Valid @RequestBody ExecutionRequest request
@@ -35,7 +35,7 @@ public class ExecutionController {
         return ResponseEntity.ok(executionService.executeCode(principal.getId(), request));
     }
 
-    @GetMapping("/executions/{id}")
+    @GetMapping({"/executions/{id}", "/execution/{id}"})
     public ResponseEntity<ExecutionResponse> getExecution(
         @PathVariable UUID id,
         @AuthenticationPrincipal DevSyncUserDetails principal
@@ -43,7 +43,7 @@ public class ExecutionController {
         return ResponseEntity.ok(executionService.getExecution(id, principal.getId()));
     }
 
-    @GetMapping("/executions/history")
+    @GetMapping({"/executions/history", "/execution/history"})
     public ResponseEntity<List<ExecutionResponse>> getHistory(
         @RequestParam(required = false) UUID projectId,
         @AuthenticationPrincipal DevSyncUserDetails principal

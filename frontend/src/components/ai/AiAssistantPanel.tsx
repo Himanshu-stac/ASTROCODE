@@ -113,7 +113,7 @@ export function AiAssistantPanel({
         <div className="flex min-w-0 items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
           <span className="truncate text-xs font-semibold text-content-primary">
-            DevSync AI
+            ASTROCODE AI
           </span>
           <Badge variant="default" className="font-mono text-[10px]">
             {status?.provider ?? 'llm'}
@@ -300,7 +300,7 @@ export function AiAssistantPanel({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-content-primary">
-                  {isUser ? 'You' : 'DevSync AI'}
+                  {isUser ? 'You' : 'ASTROCODE AI'}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {!isUser && msg.provider && (

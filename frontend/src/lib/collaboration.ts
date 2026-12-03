@@ -42,6 +42,21 @@ export function getRoomWebSocketUrl(roomId: string, token: string): string {
   return `${wsOriginAndPrefix}/${encodeURIComponent(roomId)}?token=${encodeURIComponent(token)}`;
 }
 
+export function getInterviewWebSocketUrl(sessionId: string, token: string): string {
+  const configured = import.meta.env.VITE_WS_BASE_URL;
+  let wsOriginAndPrefix: string;
+  if (configured) {
+    wsOriginAndPrefix = configured.replace(/\/ws\/yjs\/?$/, '/ws/interviews').replace(/\/+$/, '');
+    if (!wsOriginAndPrefix.endsWith('/ws/interviews')) {
+      wsOriginAndPrefix = `${wsOriginAndPrefix}/ws/interviews`;
+    }
+  } else {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    wsOriginAndPrefix = `${protocol}//${window.location.host}/ws/interviews`;
+  }
+  return `${wsOriginAndPrefix}/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(token)}`;
+}
+
 export function encodeYjsStateBase64(doc: Y.Doc): string {
   const bytes = Y.encodeStateAsUpdate(doc);
   let binary = '';

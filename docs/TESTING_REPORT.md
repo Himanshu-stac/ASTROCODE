@@ -1,4 +1,6 @@
-# DevSync — Testing Report
+# ASTROCODE — Testing Report
+
+> **"CHILL, PILL and CODE"**
 
 ## Phase 1 Verification Results (Verified 2026-12-02)
 - [x] **PostgreSQL container running and healthy via Docker Compose**: `devsync-postgres` (`postgres:16-alpine`) accepting connections on `localhost:5432`.
@@ -71,16 +73,14 @@
 - [x] **Live multi-account E2E API, WebSocket & Chrome UI verification (`localhost:8080` + `http://localhost:5173`)**:
   - Verified `PRIVATE` room `DS-8R7W-V4B5` end-to-end across `OWNER` (`p6own_mx5pbm8u`), `EDITOR` (`p6edt_mx5pbm8u`), `VIEWER` (`p6vwr_mx5pbm8u`), and `OUTSIDER` (`p6out_mx5pbm8u`): `403` outsider block, invite-token redemption, `403` viewer REST write block, simultaneous live WS presence/typing/chat persistence (`5` then `6` messages across sessions), `VIEWER` read-only room toolbar (`Leave Room`, no `Close Room`), `OWNER` `Close Room` + invitation generation (`/rooms/join/...`), and `OUTSIDER` `"Room Access Denied or Unavailable"` UI state.
 
-## Phase 7 Verification Results (Verified 2026-12-02)
-- [x] **Flyway migration `V6__execution_history.sql` applied**: Verified `execution_history` table and indexes (`idx_execution_history_user_created`, `idx_execution_history_project_created`) in PostgreSQL (`version = 6`).
-- [x] **Backend Judge0 execution integration tests (`mvn test`)**: `19/19` passed (`ExecutionIntegrationTest` + all Phases 1–6 suites):
-  - Verified full HTTP/Base64 Judge0 submission + async polling flow (`POST /submissions?base64_encoded=true&wait=false` -> `GET /submissions/{token}`) against an embedded `HttpServer` implementing the Judge0 API contract.
-  - Tested all required scenarios: valid Java program with `stdin`, Java compilation error (`compileOutput`), Python (`stdin` -> `stdout`), C, C++, infinite loop (`statusId=5` `Time Limit Exceeded`), invalid language (`400`), unauthorized project execution/history access (`403`), empty source code (`400`), persisted PostgreSQL `execution_history`, Judge0 API timeout (`504 Gateway Timeout`), and Judge0 unavailable (`503 Service Unavailable` with zero secret leakage).
-- [x] **Frontend Phase 7 & regression tests (`vitest run`)**: `20/20` passed across `7` test files (`2` new in `Execution.test.tsx`, plus `IdeEditor.test.tsx`, `RoomCollaboration.test.tsx`, `Collaboration.test.tsx`, `ProjectDashboard.test.tsx`, `Auth.test.tsx`, `App.test.tsx`).
-- [x] **Frontend TypeScript & production build (`tsc -b && vite build`)**: Exited with code `0`.
-- [x] **Live Spring Boot + Chrome UI checks (`localhost:8080` + `http://localhost:5173`)**:
-  - Verified `400` validation (`empty source`, `ruby`), clean credential-safe `503` response when `JUDGE0_API_KEY` is unset, `GET /api/executions/history`, and Chrome Output Panel UI (`Custom Input (stdin)`, `Run`, `Clear output`, and unsupported Markdown alert).
-  - External connectivity note: public unauthenticated `ce.judge0.com` / `extra-ce.judge0.com` currently return Cloudflare `530 Origin DNS error`; live cloud execution requires configuring `JUDGE0_API_KEY` (RapidAPI) or a reachable self-hosted `JUDGE0_API_URL` in `.env`.
+## Phase 7 & Final Refactor Verification (OnlineCompiler.io Only)
+- [x] **Flyway migration `V6__execution_history.sql` applied**: Verified `execution_history` table and indexes (`idx_execution_history_user_created`, `idx_execution_history_project_created`) in PostgreSQL.
+- [x] **Judge0 Removal & OnlineCompiler.io Integration Tests (`mvn test -o`)**:
+  - Verified complete removal of `Judge0Client`, `Judge0TimeoutException`, `Judge0UnavailableException`, and `JUDGE0_*` / `EXECUTION_PROVIDER` configuration.
+  - Verified `/api/executions` and `/api/execution/run` against an embedded `OnlineCompiler.io` (`/api/run-code-sync/`) mock server across Java, Python, C, C++, custom `stdin`, compilation errors (`compileOutput`/`compileError`), `ZeroDivisionError` runtime errors, infinite loops (`Time Limit Exceeded`), invalid language (`400`), empty code (`400`), unauthorized project/history access (`403`), timeout (`504`), service unavailable (`503`), invalid API key (`503` without secret leakage), and 4-thread concurrent execution bursts.
+- [x] **Live Production OnlineCompiler.io API Verification (`http://127.0.0.1:3000/api`)**:
+  - Verified live `GET /api/health` -> `{"status":"UP","service":"astrocode-backend","database":"UP"}`.
+  - Executed real Java, Python (`/api/execution/run`), C, and C++ programs with `stdin` against `https://api.onlinecompiler.io/api/run-code-sync/` returning `Accepted`, plus live Java compilation error and Python `ZeroDivisionError` runtime error.
 
 ## Phase 8 Verification Results (Verified 2026-12-02)
 - [x] **Backend WebRTC signaling integration tests (`mvn test -o`)**: `21/21` passed (`1` new in `RtcSignalingIntegrationTest`, `2` in `ExecutionIntegrationTest`, `8` in `AuthIntegrationTest`, `3` in `HealthControllerTest`, `3` in `ProjectIntegrationTest`, `1` in `CollaborationIntegrationTest`, `2` in `Lib0CodecTest`, `1` in `RoomIntegrationTest`, `0` failures, `0` skipped):
@@ -126,3 +126,34 @@
 - [x] **Frontend TypeScript & production build (`tsc -b && vite build`)**: Exited with code `0` (`2357` modules transformed).
 - [x] **Live Two-Browser Chrome E2E Verification (`http://localhost:5173` -> `http://localhost:8080`)**:
   - Verified checkpoint creation (`v1`, `v2`) in IDE `History` timeline tab, `VersionDiffModal` line-by-line `+1/-1` comparison, authorized restoration (`v3 Pre-Restore` + `v4 Restored`), automatic real-time collaborator synchronization (`VERSION_RESTORED` + Yjs `4409` remount) into Bob's live Chrome session, DB reload persistence, and zero runtime exceptions.
+
+## Phase 12 Verification Results (Verified 2026-12-02)
+- [x] **Flyway migration `V10__interview_rooms.sql` applied**: Verified `interview_sessions`, `interview_participants`, `interview_invitations`, `interview_submissions`, and `interview_notes` tables and indexes in PostgreSQL.
+- [x] **Backend Interview Rooms & Isolation tests (`mvn test -o`)**: `25/25` passed (`1` comprehensive end-to-end mock interview test in `InterviewIntegrationTest` + Phases 1–11 suites, `0` failures, `0` skipped):
+  - Verified interview creation + starter workspace provisioning + invitation token generation (`INT-...`), outsider `403`, candidate invite join, `/ws/interviews/*` timer (`START`, `PAUSE`, `ADD_TIME`) & problem update synchronization, candidate `403` enforcement on interviewer controls and `/notes*`, candidate submission tracking, session completion (`STRONG_HIRE`, score `9`) with read-only file lock (`VIEWER`), and strict omission of private notes/evaluations from candidate details & summaries.
+- [x] **Frontend Phase 12 & regression tests (`vitest run --maxWorkers=1`)**: `31/31` passed across `12` test files (`2` new tests in `InterviewWorkspace.test.tsx`, plus Phases 1–11 suites).
+- [x] **Frontend TypeScript & production build (`tsc -b && vite build`)**: Exited with code `0` (`2364` modules transformed).
+- [x] **Live Two-Browser Mock Interview Chrome E2E (`http://localhost:5173` -> `http://localhost:8080`)**:
+  - Ran complete mock interview using two independent Chrome sessions (`Alice Interviewer` and `Bob Candidate`): Dashboard -> Create Interview (`Valid Anagram`, Python) -> Candidate invite join -> live `RUNNING` timer sync -> private interviewer note invisible in Candidate UI and `403` blocked at `/api/interviews/{id}/notes` -> live Candidate solution submission -> Interviewer session completion & Summary modal with zero runtime errors.
+
+## Phase 13 System Testing, Security Audit & Production Verification (Verified 2026-12-03)
+- [x] **Backend JUnit 5, Mockito & Security Audit Suite (`mvn test -o`)**: `27/27` passed across `14` test classes (`0` failures, `0` skipped):
+  - Added `JwtAndSecurityUnitTest` (Mockito `Environment` verification of production `JWT_SECRET` guard, minimum key length, valid claims, and tampered token rejection).
+  - Added `SystemSecurityAuditIntegrationTest` confirming `401 Unauthorized` across all 7 protected API groups, `403 Forbidden` cross-tenant checks, parameterized JPA SQLi/XSS payload safety, rejection of unauthenticated/non-member `/ws/yjs/*` and `/ws/interviews/*` handshakes, and zero leakage of password hashes, encrypted GitHub tokens, or API secrets in status responses.
+- [x] **Frontend React Testing Library Suite (`vitest run --maxWorkers=1`)**: `31/31` passed across `12` test files.
+- [x] **Frontend Production Build (`tsc -b && vite build`)**: `0` TypeScript/Vite errors (`2364` modules; gzipped JS `818.25 kB`, CSS `17.99 kB`).
+- [x] **Playwright Full-System E2E Suite (`npm --prefix frontend run test:e2e`)**: `1/1` passed (`25.9s`, total `33.1s`) against the live **production-profile (`prod`) Spring Boot fat JAR** + **compiled `frontend/dist` preview server** (`http://localhost:3000`) + **PostgreSQL 16 Docker**:
+  - Covered Landing health, user registration & login, GitHub Settings status, projects & files, coding room creation/join, dual-browser CRDT sync, live room chat, code execution trigger, AI Assistant query, Version History checkpoint/compare/restore + collaborator resync, WebRTC call start/leave, and full Technical Interview lifecycle with candidate `403` private-note isolation.
+- [x] **Measured Runtime Performance (`prod` JAR + PostgreSQL 16 Docker)**:
+  - `/api/health`: `p50 = 10.3 ms`, `p95 = 16.3 ms`
+  - `/api/projects/{id}` detail query: `p50 = 40.0 ms`, `p95 = 59.9 ms`
+  - Dual Yjs WebSocket connect + initial sync: `74.6 ms`
+  - 20 concurrent edits across two WebSocket clients convergence: `50.8 ms`
+  - Memory footprint: Spring Boot JAR JVM `303.3 MB` working set; `devsync-postgres` container `70.35 MiB`.
+- [!] **Docker Compose Image Build Status**:
+  - `docker compose config -q` passed (`EXIT=0`), `postgres:16-alpine` is running, and `docker-compose.yml` + `deploy/nginx-https.conf` + `.dockerignore` files were hardened.
+## ASTROCODE Final Verification Addendum (Verified 2026-12-03)
+- [x] **Backend Suite (`mvn test -o`)**: `27/27` passed across `14` test classes (`0` failures, `0` skipped) against PostgreSQL 16 after full ASTROCODE rebranding and OnlineCompiler.io-only refactoring.
+- [x] **Frontend Suite (`vitest run --maxWorkers=1`)**: `31/31` passed across `12` test files (`0` failures).
+- [x] **Frontend Production Build (`tsc -b && vite build`)**: `0` errors (`2364` modules; gzipped JS `818.38 kB`, CSS `17.99 kB`).
+- [x] **Playwright Full-System E2E (`npm --prefix frontend run test:e2e`)**: `1/1` passed (`29.4s`, total `32.4s`, `0` page errors) asserting ASTROCODE title/tagline, OnlineCompiler.io execution, ASTROCODE AI, CRDT sync, WebRTC call, Version History restore, and Technical Interviews.

@@ -27,7 +27,7 @@ public class MockLLMProvider implements LLMProvider {
 
     @Override
     public String getDefaultModel() {
-        return "devsync-local-advisor";
+        return "astrocode-local-advisor";
     }
 
     @Override
@@ -89,7 +89,7 @@ public class MockLLMProvider implements LLMProvider {
                 """, file, symbol, lineCount);
 
             case CHAT -> String.format("""
-                ### DevSync AI Response (`%s`)
+                ### ASTROCODE AI Response (`%s`)
                 Analyzed `%s` (%d line%s, language `%s`) for request: *"%s"*.
 
                 - Primary symbol detected: `%s`

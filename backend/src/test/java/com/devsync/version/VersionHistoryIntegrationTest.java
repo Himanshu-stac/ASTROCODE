@@ -244,7 +244,7 @@ class VersionHistoryIntegrationTest {
             .filter(f -> "Main.java".equals(f.name()))
             .findFirst()
             .orElseThrow();
-        assertThat(restoredMain.content()).contains("Hello from DevSync");
+        assertThat(restoredMain.content()).contains("Hello from ASTROCODE");
         assertThat(documentUpdateRepository.countByFileId(restoredMain.id())).isZero();
 
         // Connected collaborator's stale Yjs session closed with 4409 + Room notified VERSION_RESTORED

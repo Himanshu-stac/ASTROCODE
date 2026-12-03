@@ -35,7 +35,7 @@ interface IdeBottomPanelProps {
   onClearOutput: () => void;
   onSelectProblem: (problem: EditorProblem) => void;
   onCollapse: () => void;
-  // Phase 7 Judge0 Execution props
+  // OnlineCompiler.io Execution props
   stdin?: string;
   onStdinChange?: (next: string) => void;
   executing?: boolean;
@@ -211,7 +211,7 @@ export function IdeBottomPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] uppercase tracking-wider text-content-muted">
-                    Judge0 Execution Engine
+                    ASTROCODE Execution Engine (OnlineCompiler.io)
                   </span>
                   {executionResult && (
                     <>
@@ -257,7 +257,7 @@ export function IdeBottomPanel({
               {executing && (
                 <div className="flex items-center gap-2 rounded border border-accent-primary/30 bg-accent-primary/10 px-3 py-2 text-accent-primary">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Submitting code to Judge0 sandbox and awaiting output...</span>
+                  <span>Submitting code to OnlineCompiler.io and awaiting output...</span>
                 </div>
               )}
 
@@ -332,7 +332,7 @@ export function IdeBottomPanel({
 
               {!executing && !executionResult && !executionError && outputLines.length === 0 && (
                 <p className="text-content-muted">
-                  Click Run to execute Java, Python, C, or C++ via Judge0 with optional custom input.
+                  Click Run to execute Java, Python, C, or C++ via OnlineCompiler.io with optional custom input.
                 </p>
               )}
 
@@ -372,13 +372,13 @@ export function IdeBottomPanel({
             {/* Custom Input (stdin) */}
             <div className="flex flex-col space-y-1.5 md:col-span-4">
               <label
-                htmlFor="judge0-stdin"
+                htmlFor="execution-stdin"
                 className="text-[10px] font-semibold uppercase tracking-wider text-content-muted"
               >
                 Custom Input (stdin)
               </label>
               <textarea
-                id="judge0-stdin"
+                id="execution-stdin"
                 aria-label="Custom Input (stdin)"
                 rows={4}
                 value={stdin}

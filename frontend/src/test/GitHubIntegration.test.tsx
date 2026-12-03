@@ -7,7 +7,7 @@ import { SourceControlPanel } from '../components/github/SourceControlPanel';
 import * as api from '../lib/api';
 import { GitHubCallbackPage } from '../pages/GitHubCallbackPage';
 
-describe('DevSync Phase 10 GitHub Integration UI', () => {
+describe('ASTROCODE GitHub Integration UI', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -105,7 +105,7 @@ describe('DevSync Phase 10 GitHub Integration UI', () => {
     });
   });
 
-  it('browses GitHub repository files, previews content, and imports into DevSync', async () => {
+  it('browses GitHub repository files, previews content, and imports into ASTROCODE', async () => {
     vi.spyOn(api, 'fetchGitHubRepositories').mockResolvedValue([
       {
         id: 77,
@@ -178,7 +178,7 @@ describe('DevSync Phase 10 GitHub Integration UI', () => {
       expect(screen.getByText(/int ok = 1;/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Load into DevSync/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Load into ASTROCODE/i }));
     await waitFor(() => {
       expect(importSpy).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -69,7 +69,7 @@ const sampleComparison: VersionComparison = {
       additions: 1,
       deletions: 1,
       baseContent: 'System.out.println("Hello");\n',
-      targetContent: 'System.out.println("Hello DevSync");\n',
+      targetContent: 'System.out.println("Hello ASTROCODE");\n',
       lines: [
         {
           kind: 'REMOVED',
@@ -81,14 +81,14 @@ const sampleComparison: VersionComparison = {
           kind: 'ADDED',
           oldLineNumber: null,
           newLineNumber: 1,
-          text: 'System.out.println("Hello DevSync");',
+          text: 'System.out.println("Hello ASTROCODE");',
         },
       ],
     },
   ],
 };
 
-describe('DevSync Phase 11 Version History UI', () => {
+describe('ASTROCODE Version History UI', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -185,7 +185,7 @@ describe('DevSync Phase 11 Version History UI', () => {
     });
 
     expect(await screen.findByRole('dialog', { name: /Version comparison diff/i })).toBeInTheDocument();
-    expect(screen.getByText('System.out.println("Hello DevSync");')).toBeInTheDocument();
+    expect(screen.getByText('System.out.println("Hello ASTROCODE");')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Close diff modal/i }));
 
     const restoreButtons = screen.getAllByRole('button', { name: /^Restore$/i });

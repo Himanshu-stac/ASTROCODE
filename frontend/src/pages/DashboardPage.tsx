@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
+  Briefcase,
   Clock,
   Code2,
   DoorOpen,
@@ -26,6 +27,8 @@ import {
 import { Navbar } from '../components/layout/Navbar';
 import { GitHubImportModal } from '../components/github/GitHubImportModal';
 import { GitHubSettingsCard } from '../components/github/GitHubSettingsCard';
+import { CreateInterviewModal } from '../components/interview/CreateInterviewModal';
+import { extractApiError, fetchInterviews, joinInterview } from '../lib/api';
 import {
   CreateProjectModal,
   CreateRoomModal,
@@ -48,9 +51,9 @@ import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useRoomStore } from '../store/useRoomStore';
-import type { ProjectSummary } from '../types/api';
+import type { InterviewSummaryListItem, ProjectSummary } from '../types/api';
 
-type DashboardTab = 'overview' | 'projects' | 'rooms' | 'profile' | 'settings';
+type DashboardTab = 'overview' | 'projects' | 'rooms' | 'interviews' | 'profile' | 'settings';
 
 function formatRelativeTime(isoString: string): string {
   const date = new Date(isoString);
@@ -100,21 +103,39 @@ export function DashboardPage() {
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<DashboardTab>(
-    initialTab === 'settings' || initialTab === 'projects' || initialTab === 'rooms' || initialTab === 'profile'
+    initialTab === 'settings' ||
+      initialTab === 'projects' ||
+      initialTab === 'rooms' ||
+      initialTab === 'interviews' ||
+      initialTab === 'profile'
       ? initialTab
       : 'overview',
   );
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'OWNER' | 'SHARED'>('ALL');
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createInterviewOpen, setCreateInterviewOpen] = useState(false);
+  const [interviews, setInterviews] = useState<InterviewSummaryListItem[]>([]);
+  const [interviewsLoading, setInterviewsLoading] = useState(false);
+  const [interviewJoinInput, setInterviewJoinInput] = useState('');
+  const [interviewJoinError, setInterviewJoinError] = useState<string | null>(null);
   const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [joinRoomModalOpen, setJoinRoomModalOpen] = useState(false);
   const [roomProject, setRoomProject] = useState<ProjectSummary | null>(null);
   const [renamingProject, setRenamingProject] = useState<ProjectSummary | null>(null);
   const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null);
 
+  const loadInterviews = () => {
+    setInterviewsLoading(true);
+    void fetchInterviews()
+      .then((list) => setInterviews(list))
+      .catch(() => undefined)
+      .finally(() => setInterviewsLoading(false));
+  };
+
   useEffect(() => {
     void loadProjects('');
     void loadRooms();
+    loadInterviews();
     void refreshHealth();
   }, [loadProjects, loadRooms, refreshHealth]);
 
@@ -146,6 +167,7 @@ export function DashboardPage() {
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'projects', label: 'Projects', icon: FolderGit2 },
     { id: 'rooms', label: 'Coding Rooms', icon: Radio },
+    { id: 'interviews', label: 'Interviews', icon: Briefcase },
     { id: 'profile', label: 'User Profile', icon: User },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
@@ -367,7 +389,7 @@ export function DashboardPage() {
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="accent">Phase 3 Dashboard</Badge>
+                        <Badge variant="accent">ASTROCODE • CHILL, PILL and CODE</Badge>
                         <Badge variant={health?.status === 'UP' ? 'success' : 'warning'}>
                           {health?.status === 'UP' ? 'Live PostgreSQL Sync' : 'Checking API'}
                         </Badge>
@@ -638,6 +660,131 @@ export function DashboardPage() {
               </section>
             )}
 
+            {/* Interviews Section */}
+            {activeTab === 'interviews' && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold text-content-primary">
+                      Technical Interviews
+                    </h2>
+                    <p className="text-xs text-content-secondary">
+                      Create interview rooms, invite candidates, run code, manage timed challenges,
+                      and record private interviewer evaluations.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={interviewsLoading}
+                      onClick={loadInterviews}
+                    >
+                      Refresh
+                    </Button>
+                    <Button
+                      size="sm"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      onClick={() => setCreateInterviewOpen(true)}
+                    >
+                      Create Interview
+                    </Button>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = interviewJoinInput.trim();
+                    if (!trimmed) return;
+                    setInterviewJoinError(null);
+                    const extractedToken = trimmed.includes('/interviews/join/')
+                      ? trimmed.split('/interviews/join/').pop() ?? trimmed
+                      : trimmed;
+                    const payload = extractedToken.toUpperCase().startsWith('INT-')
+                      ? { roomCode: extractedToken.toUpperCase() }
+                      : { token: extractedToken };
+                    void joinInterview(payload)
+                      .then((detail) => navigate(`/interviews/${detail.id}`))
+                      .catch((err) => setInterviewJoinError(extractApiError(err).message));
+                  }}
+                  className="flex flex-wrap items-center gap-2 rounded-panel border border-border-subtle bg-surface p-3"
+                >
+                  <Input
+                    value={interviewJoinInput}
+                    onChange={(e) => setInterviewJoinInput(e.target.value)}
+                    placeholder="Join by Interview Code (INT-...) or Invitation Link/Token"
+                    className="min-w-[260px] flex-1"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">
+                    Join Interview
+                  </Button>
+                  {interviewJoinError && (
+                    <span className="w-full text-xs text-status-error">{interviewJoinError}</span>
+                  )}
+                </form>
+
+                {interviews.length === 0 ? (
+                  <Card className="p-6 text-center text-xs text-content-secondary">
+                    <p>
+                      No interview sessions yet. Click &ldquo;Create Interview&rdquo; to host one or
+                      join with a candidate code/link above.
+                    </p>
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {interviews.map((session) => (
+                      <Card key={session.id} className="flex flex-col justify-between">
+                        <CardHeader className="pb-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <CardTitle className="truncate text-sm">{session.title}</CardTitle>
+                              <CardDescription className="truncate text-xs">
+                                {session.problemTitle} &bull; {session.defaultLanguage.toUpperCase()}
+                              </CardDescription>
+                            </div>
+                            <Badge variant={session.status === 'ACTIVE' ? 'success' : 'default'}>
+                              {session.status}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="space-y-1.5 text-xs text-content-secondary">
+                          <div className="flex items-center justify-between">
+                            <span>Room Code</span>
+                            <span className="font-mono text-content-primary">{session.roomCode}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Your Role</span>
+                            <span className="font-medium text-content-primary">
+                              {session.currentUserRole}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Participants / Submissions</span>
+                            <span>
+                              {session.participantCount} / {session.submissionCount}
+                            </span>
+                          </div>
+                        </CardContent>
+                        <CardFooter className="pt-2">
+                          <Button
+                            size="sm"
+                            leftIcon={<Briefcase className="h-3.5 w-3.5" />}
+                            onClick={() => navigate(`/interviews/${session.id}`)}
+                          >
+                            Open Interview
+                          </Button>
+                          <span className="text-[11px] text-content-muted">
+                            {formatRelativeTime(session.createdAt)}
+                          </span>
+                        </CardFooter>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* 8. User Profile Section */}
             {activeTab === 'profile' && user && (
               <section className="space-y-4">
@@ -855,6 +1002,15 @@ export function DashboardPage() {
           setGithubImportOpen(false);
           void loadProjects('');
           navigate(`/projects/${res.project.id}`);
+        }}
+      />
+
+      <CreateInterviewModal
+        open={createInterviewOpen}
+        onClose={() => setCreateInterviewOpen(false)}
+        onCreated={(detail) => {
+          loadInterviews();
+          navigate(`/interviews/${detail.id}`);
         }}
       />
     </div>

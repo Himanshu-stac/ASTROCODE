@@ -60,9 +60,9 @@ export function LoginPage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-accent-primary/40 bg-accent-primary/15 text-accent-primary">
               <Code2 className="h-5 w-5" />
             </div>
-            <h1 className="mt-4 text-xl font-semibold text-content-primary">Sign in to DevSync</h1>
+            <h1 className="mt-4 text-xl font-semibold text-content-primary">Sign in to ASTROCODE</h1>
             <p className="mt-1 text-xs text-content-secondary">
-              Access your collaborative workspaces, rooms, and profile.
+              CHILL, PILL and CODE — access your collaborative workspaces, rooms, and profile.
             </p>
           </div>
 
@@ -85,7 +85,7 @@ export function LoginPage() {
 
                 <Input
                   label="Email or Username"
-                  placeholder="alex@devsync.dev or alex_dev"
+                  placeholder="alex@astrocode.dev or alex_dev"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   error={localErrors.identifier}

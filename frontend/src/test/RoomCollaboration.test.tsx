@@ -169,7 +169,7 @@ const sampleRoomDetail: RoomDetail = {
   messages: initialMessages,
 };
 
-describe('DevSync Phase 6 Coding Rooms & Real-Time Chat', () => {
+describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
   const originalWebSocket = globalThis.WebSocket;
 
   beforeEach(() => {
@@ -179,7 +179,7 @@ describe('DevSync Phase 6 Coding Rooms & Real-Time Chat', () => {
 
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',

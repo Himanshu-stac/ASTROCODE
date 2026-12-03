@@ -32,6 +32,15 @@ import type {
   HealthResponse,
   ImportRepositoryPayload,
   ImportRepositoryResponse,
+  InterviewDetail,
+  InterviewInvitation,
+  InterviewNote,
+  InterviewRecommendation,
+  InterviewReport,
+  InterviewSubmission,
+  InterviewSummaryListItem,
+  CreateInterviewPayload,
+  SubmitInterviewSolutionPayload,
   JoinRoomPayload,
   LoginPayload,
   ProjectDetail,
@@ -550,6 +559,125 @@ export async function restoreProjectVersion(
   const { data } = await apiClient.post<RestoreVersionResponse>(
     `/projects/${projectId}/versions/${versionId}/restore`,
   );
+  return data;
+}
+
+export async function fetchInterviews(): Promise<InterviewSummaryListItem[]> {
+  const { data } = await apiClient.get<InterviewSummaryListItem[]>('/interviews');
+  return data;
+}
+
+export async function createInterview(payload: CreateInterviewPayload): Promise<InterviewDetail> {
+  const { data } = await apiClient.post<InterviewDetail>('/interviews', payload);
+  return data;
+}
+
+export async function fetchInterviewDetail(sessionId: string): Promise<InterviewDetail> {
+  const { data } = await apiClient.get<InterviewDetail>(`/interviews/${sessionId}`);
+  return data;
+}
+
+export async function joinInterview(payload: {
+  token?: string;
+  roomCode?: string;
+}): Promise<InterviewDetail> {
+  const { data } = await apiClient.post<InterviewDetail>('/interviews/join', payload);
+  return data;
+}
+
+export async function createInterviewInvitation(
+  sessionId: string,
+  payload?: { invitedEmail?: string; expiresInHours?: number },
+): Promise<InterviewInvitation> {
+  const { data } = await apiClient.post<InterviewInvitation>(
+    `/interviews/${sessionId}/invitations`,
+    payload ?? {},
+  );
+  return data;
+}
+
+export async function updateInterviewProblem(
+  sessionId: string,
+  payload: { problemTitle: string; problemDescription: string; defaultLanguage?: string },
+): Promise<InterviewDetail> {
+  const { data } = await apiClient.put<InterviewDetail>(`/interviews/${sessionId}/problem`, payload);
+  return data;
+}
+
+export async function controlInterviewTimer(
+  sessionId: string,
+  action: 'START' | 'PAUSE' | 'RESET' | 'ADD_TIME',
+  extraMinutes?: number,
+): Promise<InterviewDetail> {
+  const { data } = await apiClient.post<InterviewDetail>(`/interviews/${sessionId}/timer`, {
+    action,
+    ...(extraMinutes !== undefined ? { extraMinutes } : {}),
+  });
+  return data;
+}
+
+export async function submitInterviewSolution(
+  sessionId: string,
+  payload: SubmitInterviewSolutionPayload,
+): Promise<InterviewSubmission> {
+  const { data } = await apiClient.post<InterviewSubmission>(
+    `/interviews/${sessionId}/submit`,
+    payload,
+  );
+  return data;
+}
+
+export async function fetchInterviewNotes(sessionId: string): Promise<InterviewNote[]> {
+  const { data } = await apiClient.get<InterviewNote[]>(`/interviews/${sessionId}/notes`);
+  return data;
+}
+
+export async function createInterviewNote(
+  sessionId: string,
+  category: string,
+  content: string,
+): Promise<InterviewNote> {
+  const { data } = await apiClient.post<InterviewNote>(`/interviews/${sessionId}/notes`, {
+    category,
+    content,
+  });
+  return data;
+}
+
+export async function updateInterviewNote(
+  sessionId: string,
+  noteId: string,
+  category: string,
+  content: string,
+): Promise<InterviewNote> {
+  const { data } = await apiClient.put<InterviewNote>(`/interviews/${sessionId}/notes/${noteId}`, {
+    category,
+    content,
+  });
+  return data;
+}
+
+export async function deleteInterviewNote(sessionId: string, noteId: string): Promise<void> {
+  await apiClient.delete(`/interviews/${sessionId}/notes/${noteId}`);
+}
+
+export async function endInterviewSession(
+  sessionId: string,
+  payload?: {
+    recommendation?: InterviewRecommendation;
+    overallScore?: number;
+    summaryText?: string;
+  },
+): Promise<InterviewReport> {
+  const { data } = await apiClient.post<InterviewReport>(
+    `/interviews/${sessionId}/end`,
+    payload ?? {},
+  );
+  return data;
+}
+
+export async function fetchInterviewSummary(sessionId: string): Promise<InterviewReport> {
+  const { data } = await apiClient.get<InterviewReport>(`/interviews/${sessionId}/summary`);
   return data;
 }
 

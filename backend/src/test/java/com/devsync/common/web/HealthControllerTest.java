@@ -54,7 +54,7 @@ class HealthControllerTest {
         mockMvc.perform(get("/api/health"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP"))
-            .andExpect(jsonPath("$.service").value("devsync-backend"))
+            .andExpect(jsonPath("$.service").value("astrocode-backend"))
             .andExpect(jsonPath("$.database").value("UP"))
             .andExpect(jsonPath("$.version").value("0.1.0"));
     }

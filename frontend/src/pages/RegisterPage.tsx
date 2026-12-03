@@ -75,9 +75,9 @@ export function RegisterPage() {
             <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-accent-primary/40 bg-accent-primary/15 text-accent-primary">
               <Code2 className="h-5 w-5" />
             </div>
-            <h1 className="mt-4 text-xl font-semibold text-content-primary">Create your DevSync account</h1>
+            <h1 className="mt-4 text-xl font-semibold text-content-primary">Create your ASTROCODE account</h1>
             <p className="mt-1 text-xs text-content-secondary">
-              Start collaborating in real-time coding workspaces.
+              CHILL, PILL and CODE — start collaborating in real-time coding workspaces.
             </p>
           </div>
 
@@ -121,7 +121,7 @@ export function RegisterPage() {
                 <Input
                   label="Email"
                   type="email"
-                  placeholder="alex@devsync.dev"
+                  placeholder="alex@astrocode.dev"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   error={localErrors.email || fieldErrors.email}

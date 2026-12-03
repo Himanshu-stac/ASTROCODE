@@ -99,7 +99,7 @@ class GitHubIntegrationTest {
         AtomicReference<String> pushedBlobContent = new AtomicReference<>();
         AtomicReference<String> currentHeadSha = new AtomicReference<>("1111111111111111111111111111111111111111");
         Map<String, String> repoFiles = new ConcurrentHashMap<>();
-        repoFiles.put("README.md", "# DevSync Sample Repo\nImported from GitHub.\n");
+        repoFiles.put("README.md", "# ASTROCODE Sample Repo\nImported from GitHub.\n");
         repoFiles.put("src/App.java", "public class App {\n    public static int sum(int a, int b) { return a + b; }\n}\n");
         AtomicInteger commitSeq = new AtomicInteger(1);
 
@@ -290,7 +290,7 @@ class GitHubIntegrationTest {
         );
         assertThat(previewRes.getBody().content()).contains("public class App");
 
-        // 5. Import repository into DevSync project
+        // 5. Import repository into ASTROCODE project
         ResponseEntity<ImportRepositoryResponse> importRes = restTemplate.exchange(
             "/api/github/repositories/import",
             HttpMethod.POST,
@@ -298,7 +298,7 @@ class GitHubIntegrationTest {
                 "owner", "octo-dev",
                 "repo", "algo-kit",
                 "branch", "main",
-                "projectName", "Algo Kit DevSync"
+                "projectName", "Algo Kit ASTROCODE"
             )),
             ImportRepositoryResponse.class
         );
@@ -318,7 +318,7 @@ class GitHubIntegrationTest {
             .findFirst()
             .orElseThrow();
 
-        // 6. Modify App.java in DevSync & switch branch -> commit & push to GitHub
+        // 6. Modify App.java in ASTROCODE & switch branch -> commit & push to GitHub
         ResponseEntity<ProjectFileResponse> updateRes = restTemplate.exchange(
             "/api/files/" + appJava.id(),
             HttpMethod.PUT,
@@ -341,7 +341,7 @@ class GitHubIntegrationTest {
             "/api/github/projects/" + projectId + "/push",
             HttpMethod.POST,
             jsonEntity(alice.accessToken(), Map.of(
-                "message", "feat: update App to v2 from DevSync",
+                "message", "feat: update App to v2 from ASTROCODE",
                 "branch", "feature/tests",
                 "fileIds", List.of(appJava.id())
             )),
@@ -349,7 +349,7 @@ class GitHubIntegrationTest {
         );
         assertThat(pushRes.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(pushRes.getBody().filesCommitted()).isEqualTo(1);
-        assertThat(pushedMessage.get()).isEqualTo("feat: update App to v2 from DevSync");
+        assertThat(pushedMessage.get()).isEqualTo("feat: update App to v2 from ASTROCODE");
         assertThat(pushedBlobContent.get()).contains("int v = 2;");
 
         // 7. Revoked GitHub token detection marks connection REVOKED and returns 401

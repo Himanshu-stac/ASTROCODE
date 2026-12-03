@@ -1,4 +1,4 @@
-# DevSync — Database Design
+# ASTROCODE — Database Design
 
 ## 1. Design Principles
 - **Engine**: PostgreSQL 16
@@ -7,7 +7,7 @@
 - **Timestamps**: `TIMESTAMPTZ` (`created_at`, `updated_at`) across core tables.
 - **No Raw Keystroke Rows**: `document_updates` stores compacted/debounced Yjs binary state updates (`BYTEA`), while `version_snapshots` captures named/checkpointed text snapshots.
 
-## 2. Planned Entity-Relationship Overview (Phases 1–11)
+## 2. Entity-Relationship Overview (Implemented Phases 1–11)
 
 ```mermaid
 erDiagram
@@ -22,22 +22,27 @@ erDiagram
     coding_rooms ||--o{ room_invitations : issues
     coding_rooms ||--o{ chat_messages : logs
     project_files ||--o{ document_updates : syncs
-    projects ||--o{ version_snapshots : snapshots
-    users ||--o{ github_connections : links
-    coding_rooms ||--o| interview_sessions : configures
-    interview_sessions ||--o{ interview_submissions : receives
-    interview_sessions ||--o{ interview_notes : records
+    projects ||--o{ execution_history : runs
     projects ||--o{ ai_conversations : scopes
     ai_conversations ||--o{ ai_messages : contains
-    projects ||--o{ execution_history : runs
+    users ||--o{ github_connections : links
+    projects ||--o| project_github_links : connects
+    projects ||--o{ version_snapshots : snapshots
+    version_snapshots ||--o{ version_snapshot_files : records
+    projects ||--o{ interview_sessions : hosts_interviews
+    interview_sessions ||--o{ interview_participants : has_roles
+    interview_sessions ||--o{ interview_invitations : invites
+    interview_sessions ||--o{ interview_submissions : stores
+    interview_sessions ||--o{ interview_notes : private_notes
 ```
 
-## 3. Implemented & Planned Tables by Phase
+## 3. Implemented Tables by Phase (`V1`–`V10`)
 - **Phase 1 (Baseline — `V1__init_baseline.sql`)**: `system_metadata` (Flyway verification & `pgcrypto` extension).
 - **Phase 2 (Auth — `V2__auth_and_users.sql`)**: `roles` (seeded: `USER`, `ROOM_OWNER`, `INTERVIEWER`, `ADMIN`), `users`, `user_roles`, `refresh_tokens` (SHA-256 `token_hash`, `expires_at`, `revoked`, `replaced_by_token_hash`).
-- **Phase 3 (Projects)**: `projects`, `project_members`, `project_files` (hierarchical parent folder support).
-- **Phase 5–6 (Rooms & Collaboration)**: `coding_rooms`, `room_members`, `room_invitations`, `chat_messages`, `document_updates`.
-- **Phase 7 (Execution)**: `execution_history`.
-- **Phase 9 (AI)**: `ai_conversations`, `ai_messages`.
-- **Phase 10 (GitHub & Versions)**: `github_connections`, `version_snapshots`.
-- **Phase 11 (Interviews)**: `interview_sessions`, `interview_submissions`, `interview_notes`.
+- **Phase 3 (Projects — `V3__projects_and_files.sql`)**: `projects`, `project_members`, `project_files` (hierarchical parent folder support).
+- **Phase 5–6 (Collaboration, Rooms & Chat — `V4`, `V5`)**: `document_updates` (`V4`), `coding_rooms`, `room_members`, `room_invitations`, `chat_messages` (`V5`).
+- **Phase 7 (Execution — `V6__execution_history.sql`)**: `execution_history`.
+- **Phase 9 (AI Assistant — `V7__ai_conversations_and_messages.sql`)**: `ai_conversations`, `ai_messages`.
+- **Phase 10 (GitHub Integration — `V8__github_integration.sql`)**: `github_connections`, `project_github_links`.
+- **Phase 11 (Version History — `V9__project_version_history.sql`)**: `version_snapshots`, `version_snapshot_files`.
+- **Phase 12 (Interview Rooms — `V10__interview_rooms.sql`)**: `interview_sessions`, `interview_participants`, `interview_invitations`, `interview_submissions`, `interview_notes`.

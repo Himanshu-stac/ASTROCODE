@@ -91,7 +91,7 @@ export function GitHubSettingsCard({
             GitHub Integration
           </CardTitle>
           <CardDescription>
-            Connect via GitHub OAuth to import repositories, browse branches, and push commits from DevSync.
+            Connect via GitHub OAuth to import repositories, browse branches, and push commits from ASTROCODE.
           </CardDescription>
         </div>
 

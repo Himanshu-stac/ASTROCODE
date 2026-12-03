@@ -1,4 +1,4 @@
-# Multi-stage build for DevSync Spring Boot Backend
+# Multi-stage build for ASTROCODE Spring Boot Backend
 FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /app
 

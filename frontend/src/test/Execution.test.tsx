@@ -32,8 +32,8 @@ const sampleUser = {
 
 const sampleProject: ProjectSummary = {
   id: 'dddd4444-4444-4444-4444-444444444444',
-  name: 'Judge0 Runner Lab',
-  description: 'Phase 7 execution testing',
+  name: 'OnlineCompiler Runner Lab',
+  description: 'Execution testing',
   defaultLanguage: 'java',
   ownerId: sampleUser.id,
   ownerUsername: sampleUser.username,
@@ -81,14 +81,14 @@ const pythonFile: ProjectFileNode = {
   updatedAt: '2026-12-01T00:00:00Z',
 };
 
-describe('DevSync Phase 7 Judge0 Code Execution UI', () => {
+describe('ASTROCODE OnlineCompiler.io Code Execution UI', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.history.pushState({}, '', `/projects/${sampleProject.id}`);
 
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',
@@ -114,7 +114,7 @@ describe('DevSync Phase 7 Judge0 Code Execution UI', () => {
     useProjectStore.getState().resetProjectState();
   });
 
-  it('submits code with custom stdin, displays Judge0 metrics/stdout, loads history, and clears output', async () => {
+  it('submits code with custom stdin, displays OnlineCompiler.io metrics/stdout, loads history, and clears output', async () => {
     const pastRun: ExecutionResult = {
       id: 'hist-1',
       projectId: sampleProject.id,
@@ -145,7 +145,7 @@ describe('DevSync Phase 7 Judge0 Code Execution UI', () => {
       language: 'java',
       statusId: 3,
       status: 'Accepted',
-      stdout: 'Hello DevSync\n',
+      stdout: 'Hello ASTROCODE\n',
       stderr: '',
       compileOutput: '',
       executionTime: '0.038',
@@ -157,13 +157,13 @@ describe('DevSync Phase 7 Judge0 Code Execution UI', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Judge0 Runner Lab')).toBeInTheDocument();
+      expect(screen.getByText('OnlineCompiler Runner Lab')).toBeInTheDocument();
     });
 
     // Switch bottom panel to Output and enter custom stdin
     fireEvent.click(screen.getByRole('button', { name: /^Output$/i }));
     fireEvent.change(screen.getByLabelText(/Custom Input \(stdin\)/i), {
-      target: { value: 'DevSync' },
+      target: { value: 'ASTROCODE' },
     });
 
     // Click Run button in toolbar
@@ -175,10 +175,10 @@ describe('DevSync Phase 7 Judge0 Code Execution UI', () => {
         fileId: javaFile.id,
         language: 'java',
         sourceCode: javaFile.content,
-        stdin: 'DevSync',
+        stdin: 'ASTROCODE',
       });
       expect(screen.getByText('Accepted')).toBeInTheDocument();
-      expect(screen.getByText('Hello DevSync')).toBeInTheDocument();
+      expect(screen.getByText('Hello ASTROCODE')).toBeInTheDocument();
       expect(screen.getByText('0.038s')).toBeInTheDocument();
       expect(screen.getByText('16200 KB')).toBeInTheDocument();
     });

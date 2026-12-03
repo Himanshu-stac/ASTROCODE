@@ -22,6 +22,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -44,25 +45,10 @@ app:
     refresh-cookie-name: devsync_refresh
     cookie-secure: ${COOKIE_SECURE:false}
   execution:
-    provider: ${EXECUTION_PROVIDER:auto}
-  judge0:
-    api-url: ${JUDGE0_API_URL:https://judge0-ce.p.rapidapi.com}
-    api-key: ${JUDGE0_API_KEY:}
-    api-host: ${JUDGE0_API_HOST:}
-    auth-token: ${JUDGE0_AUTH_TOKEN:}
-    connect-timeout-ms: ${JUDGE0_CONNECT_TIMEOUT_MS:5000}
-    request-timeout-ms: ${JUDGE0_REQUEST_TIMEOUT_MS:15000}
-    poll-interval-ms: ${JUDGE0_POLL_INTERVAL_MS:500}
-    max-source-bytes: ${JUDGE0_MAX_SOURCE_BYTES:65536}
-    max-stdin-bytes: ${JUDGE0_MAX_STDIN_BYTES:16384}
-    cpu-time-limit-seconds: ${JUDGE0_CPU_TIME_LIMIT:5.0}
-    wall-time-limit-seconds: ${JUDGE0_WALL_TIME_LIMIT:10.0}
-    memory-limit-kb: ${JUDGE0_MEMORY_LIMIT_KB:128000}
+    provider: onlinecompiler
+    max-source-bytes: ${EXECUTION_MAX_SOURCE_BYTES:65536}
+    max-stdin-bytes: ${EXECUTION_MAX_STDIN_BYTES:16384}
     rate-limit-per-minute: ${EXECUTION_RATE_LIMIT_PER_MIN:20}
-    java-language-id: ${JUDGE0_LANG_JAVA_ID:91}
-    python-language-id: ${JUDGE0_LANG_PYTHON_ID:100}
-    c-language-id: ${JUDGE0_LANG_C_ID:103}
-    cpp-language-id: ${JUDGE0_LANG_CPP_ID:105}
   online-compiler:
     api-url: ${ONLINECOMPILER_API_URL:https://api.onlinecompiler.io}
     api-key: ${ONLINECOMPILER_API_KEY:}

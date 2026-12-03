@@ -60,7 +60,8 @@ public class SecurityConfig {
                     "/api/auth/refresh",
                     "/api/auth/logout",
                     "/ws/yjs/**",
-                    "/ws/rooms/**"
+                    "/ws/rooms/**",
+                    "/ws/interviews/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

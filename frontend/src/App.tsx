@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { DashboardPage } from './pages/DashboardPage';
 import { GitHubCallbackPage } from './pages/GitHubCallbackPage';
+import { InterviewWorkspacePage } from './pages/InterviewWorkspacePage';
+import { JoinInterviewByInvitePage } from './pages/JoinInterviewByInvitePage';
 import { JoinRoomByInvitePage } from './pages/JoinRoomByInvitePage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -55,6 +57,22 @@ export function App() {
           element={
             <ProtectedRoute>
               <RoomWorkspacePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/interviews/join/:token"
+          element={
+            <ProtectedRoute>
+              <JoinInterviewByInvitePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/interviews/:interviewId"
+          element={
+            <ProtectedRoute>
+              <InterviewWorkspacePage />
             </ProtectedRoute>
           }
         />

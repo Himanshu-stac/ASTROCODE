@@ -10,18 +10,29 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 
 @Service
 public class JwtService {
 
+    private static final String DEV_DEFAULT_SECRET =
+        "devsync-local-dev-secret-key-please-override-in-prod-at-least-64-bytes-long!!";
+
     private final SecretKey signingKey;
     private final long accessExpirationMs;
 
-    public JwtService(AppProperties appProperties) {
+    public JwtService(AppProperties appProperties, Environment environment) {
         String secret = appProperties.getJwt().getSecret();
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("app.jwt.secret must be at least 32 bytes long");
+        }
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))
+            && (secret.equals(DEV_DEFAULT_SECRET) || secret.startsWith("change-me"))) {
+            throw new IllegalStateException(
+                "Production profile requires overriding JWT_SECRET with a unique cryptographic secret"
+            );
         }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessExpirationMs = appProperties.getJwt().getAccessExpirationMs();

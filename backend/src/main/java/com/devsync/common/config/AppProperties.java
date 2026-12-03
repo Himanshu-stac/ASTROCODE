@@ -10,7 +10,6 @@ public class AppProperties {
     private Cors cors = new Cors();
     private Jwt jwt = new Jwt();
     private Execution execution = new Execution();
-    private Judge0 judge0 = new Judge0();
     private OnlineCompiler onlineCompiler = new OnlineCompiler();
     private WebRtc webrtc = new WebRtc();
     private Ai ai = new Ai();
@@ -100,87 +99,34 @@ public class AppProperties {
         }
     }
 
-    public Judge0 getJudge0() {
-        return judge0;
+    public Execution getExecution() {
+        return execution;
     }
 
-    public void setJudge0(Judge0 judge0) {
-        this.judge0 = judge0;
+    public void setExecution(Execution execution) {
+        this.execution = execution;
     }
 
-    public static class Judge0 {
-        private String apiUrl = "https://judge0-ce.p.rapidapi.com";
-        private String apiKey = "";
-        private String apiHost = "";
-        private String authToken = "";
-        private int connectTimeoutMs = 5_000;
-        private int requestTimeoutMs = 15_000;
-        private int pollIntervalMs = 500;
+    public OnlineCompiler getOnlineCompiler() {
+        return onlineCompiler;
+    }
+
+    public void setOnlineCompiler(OnlineCompiler onlineCompiler) {
+        this.onlineCompiler = onlineCompiler;
+    }
+
+    public static class Execution {
+        private String provider = "onlinecompiler";
         private int maxSourceBytes = 65_536;
         private int maxStdinBytes = 16_384;
-        private double cpuTimeLimitSeconds = 5.0;
-        private double wallTimeLimitSeconds = 10.0;
-        private int memoryLimitKb = 128_000;
         private int rateLimitPerMinute = 20;
-        private int javaLanguageId = 91;
-        private int pythonLanguageId = 100;
-        private int cLanguageId = 103;
-        private int cppLanguageId = 105;
 
-        public String getApiUrl() {
-            return apiUrl;
+        public String getProvider() {
+            return provider;
         }
 
-        public void setApiUrl(String apiUrl) {
-            this.apiUrl = apiUrl;
-        }
-
-        public String getApiKey() {
-            return apiKey;
-        }
-
-        public void setApiKey(String apiKey) {
-            this.apiKey = apiKey;
-        }
-
-        public String getApiHost() {
-            return apiHost;
-        }
-
-        public void setApiHost(String apiHost) {
-            this.apiHost = apiHost;
-        }
-
-        public String getAuthToken() {
-            return authToken;
-        }
-
-        public void setAuthToken(String authToken) {
-            this.authToken = authToken;
-        }
-
-        public int getConnectTimeoutMs() {
-            return connectTimeoutMs;
-        }
-
-        public void setConnectTimeoutMs(int connectTimeoutMs) {
-            this.connectTimeoutMs = connectTimeoutMs;
-        }
-
-        public int getRequestTimeoutMs() {
-            return requestTimeoutMs;
-        }
-
-        public void setRequestTimeoutMs(int requestTimeoutMs) {
-            this.requestTimeoutMs = requestTimeoutMs;
-        }
-
-        public int getPollIntervalMs() {
-            return pollIntervalMs;
-        }
-
-        public void setPollIntervalMs(int pollIntervalMs) {
-            this.pollIntervalMs = pollIntervalMs;
+        public void setProvider(String provider) {
+            this.provider = provider;
         }
 
         public int getMaxSourceBytes() {
@@ -199,96 +145,12 @@ public class AppProperties {
             this.maxStdinBytes = maxStdinBytes;
         }
 
-        public double getCpuTimeLimitSeconds() {
-            return cpuTimeLimitSeconds;
-        }
-
-        public void setCpuTimeLimitSeconds(double cpuTimeLimitSeconds) {
-            this.cpuTimeLimitSeconds = cpuTimeLimitSeconds;
-        }
-
-        public double getWallTimeLimitSeconds() {
-            return wallTimeLimitSeconds;
-        }
-
-        public void setWallTimeLimitSeconds(double wallTimeLimitSeconds) {
-            this.wallTimeLimitSeconds = wallTimeLimitSeconds;
-        }
-
-        public int getMemoryLimitKb() {
-            return memoryLimitKb;
-        }
-
-        public void setMemoryLimitKb(int memoryLimitKb) {
-            this.memoryLimitKb = memoryLimitKb;
-        }
-
         public int getRateLimitPerMinute() {
             return rateLimitPerMinute;
         }
 
         public void setRateLimitPerMinute(int rateLimitPerMinute) {
             this.rateLimitPerMinute = rateLimitPerMinute;
-        }
-
-        public int getJavaLanguageId() {
-            return javaLanguageId;
-        }
-
-        public void setJavaLanguageId(int javaLanguageId) {
-            this.javaLanguageId = javaLanguageId;
-        }
-
-        public int getPythonLanguageId() {
-            return pythonLanguageId;
-        }
-
-        public void setPythonLanguageId(int pythonLanguageId) {
-            this.pythonLanguageId = pythonLanguageId;
-        }
-
-        public int getCLanguageId() {
-            return cLanguageId;
-        }
-
-        public void setCLanguageId(int cLanguageId) {
-            this.cLanguageId = cLanguageId;
-        }
-
-        public int getCppLanguageId() {
-            return cppLanguageId;
-        }
-
-        public void setCppLanguageId(int cppLanguageId) {
-            this.cppLanguageId = cppLanguageId;
-        }
-    }
-
-    public Execution getExecution() {
-        return execution;
-    }
-
-    public void setExecution(Execution execution) {
-        this.execution = execution;
-    }
-
-    public OnlineCompiler getOnlineCompiler() {
-        return onlineCompiler;
-    }
-
-    public void setOnlineCompiler(OnlineCompiler onlineCompiler) {
-        this.onlineCompiler = onlineCompiler;
-    }
-
-    public static class Execution {
-        private String provider = "auto";
-
-        public String getProvider() {
-            return provider;
-        }
-
-        public void setProvider(String provider) {
-            this.provider = provider;
         }
     }
 

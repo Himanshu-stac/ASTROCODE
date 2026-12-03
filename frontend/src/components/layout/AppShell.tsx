@@ -23,8 +23,8 @@ export function AppShell({ activeSection, onSelectSection, children }: AppShellP
 
       <footer className="flex h-7 items-center justify-between border-t border-border-subtle bg-surface px-4 font-mono text-[11px] text-content-muted">
         <div className="flex items-center gap-4">
-          <span>DevSync IDE Shell</span>
-          <span>Backend: {health?.service ?? 'devsync-backend'}</span>
+          <span>ASTROCODE — CHILL, PILL and CODE</span>
+          <span>Backend: {health?.service ?? 'astrocode-backend'}</span>
         </div>
         <div className="flex items-center gap-4">
           <span>PostgreSQL: {health?.database ?? 'UNKNOWN'}</span>

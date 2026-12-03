@@ -95,7 +95,7 @@ export function ProfilePage() {
             <div>
               <h1 className="text-xl font-semibold text-content-primary">Developer Profile</h1>
               <p className="text-xs text-content-secondary">
-                Manage your DevSync account identity and inspect assigned roles.
+                Manage your ASTROCODE account identity and inspect assigned roles.
               </p>
             </div>
           </div>

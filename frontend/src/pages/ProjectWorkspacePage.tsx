@@ -670,7 +670,7 @@ export function ProjectWorkspacePage() {
       {/* IDE Status Bar */}
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border-subtle bg-surface px-3 font-mono text-[11px] text-content-muted">
         <div className="flex items-center gap-3">
-          <span className="text-content-secondary">DevSync IDE</span>
+          <span className="text-content-secondary">ASTROCODE IDE</span>
           <span>
             {connectionStatus === 'connected' && crdtSynced
               ? 'CRDT: Synced'

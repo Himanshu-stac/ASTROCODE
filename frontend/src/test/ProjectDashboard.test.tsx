@@ -177,13 +177,13 @@ const polyglotFiles: ProjectFileNode[] = [
   },
 ];
 
-describe('DevSync Phase 3 Dashboard & File Explorer', () => {
+describe('ASTROCODE Dashboard & File Explorer', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.history.pushState({}, '', '/dashboard');
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',

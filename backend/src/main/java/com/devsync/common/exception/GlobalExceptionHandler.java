@@ -2,8 +2,8 @@ package com.devsync.common.exception;
 
 import com.devsync.ai.exception.AiProviderTimeoutException;
 import com.devsync.ai.exception.AiProviderUnavailableException;
-import com.devsync.execution.exception.Judge0TimeoutException;
-import com.devsync.execution.exception.Judge0UnavailableException;
+import com.devsync.execution.exception.ExecutionTimeoutException;
+import com.devsync.execution.exception.ExecutionUnavailableException;
 import com.devsync.execution.exception.RateLimitExceededException;
 import com.devsync.github.exception.GitHubIntegrationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,14 +59,17 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, Map.of());
     }
 
-    @ExceptionHandler(Judge0TimeoutException.class)
-    public ResponseEntity<ApiErrorResponse> handleJudge0Timeout(Judge0TimeoutException ex, HttpServletRequest request) {
+    @ExceptionHandler(ExecutionTimeoutException.class)
+    public ResponseEntity<ApiErrorResponse> handleExecutionTimeout(
+        ExecutionTimeoutException ex,
+        HttpServletRequest request
+    ) {
         return buildError(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request, Map.of());
     }
 
-    @ExceptionHandler(Judge0UnavailableException.class)
-    public ResponseEntity<ApiErrorResponse> handleJudge0Unavailable(
-        Judge0UnavailableException ex,
+    @ExceptionHandler(ExecutionUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleExecutionUnavailable(
+        ExecutionUnavailableException ex,
         HttpServletRequest request
     ) {
         return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, Map.of());

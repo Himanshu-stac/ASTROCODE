@@ -11,7 +11,7 @@ vi.mock('@monaco-editor/react', () => ({
   ),
 }));
 
-describe('DevSync App Phase 1 Shell', () => {
+describe('ASTROCODE App Phase 1 Shell', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
@@ -34,7 +34,7 @@ describe('DevSync App Phase 1 Shell', () => {
   it('renders landing page and displays live backend + database health', async () => {
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',

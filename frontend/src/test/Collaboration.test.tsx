@@ -10,7 +10,7 @@ import {
 } from '../lib/collaboration';
 import type { ActiveCollaborator, ProjectMember } from '../types/api';
 
-describe('DevSync Phase 5 Yjs CRDT & Awareness', () => {
+describe('ASTROCODE Yjs CRDT & Awareness', () => {
   it('converges conflict-free across concurrent, disconnected, and reconnected Yjs edits', () => {
     const docA = new Y.Doc();
     const docB = new Y.Doc();

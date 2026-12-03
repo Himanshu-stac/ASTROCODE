@@ -2,9 +2,9 @@ package com.devsync.execution.client;
 
 import com.devsync.common.config.AppProperties;
 import com.devsync.common.exception.BadRequestException;
-import com.devsync.execution.client.Judge0Client.Judge0Result;
-import com.devsync.execution.exception.Judge0TimeoutException;
-import com.devsync.execution.exception.Judge0UnavailableException;
+import com.devsync.execution.dto.ExecutionProviderResult;
+import com.devsync.execution.exception.ExecutionTimeoutException;
+import com.devsync.execution.exception.ExecutionUnavailableException;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.SocketTimeoutException;
 import java.util.LinkedHashMap;
@@ -32,15 +32,15 @@ public class OnlineCompilerClient {
         this.restClientBuilder = restClientBuilder;
     }
 
-    public Judge0Result execute(String normalizedLanguage, String sourceCode, String stdin) {
+    public ExecutionProviderResult execute(String normalizedLanguage, String sourceCode, String stdin) {
         AppProperties.OnlineCompiler cfg = appProperties.getOnlineCompiler();
         String baseUrl = normalizeBaseUrl(cfg.getApiUrl());
         if (baseUrl.isBlank()) {
-            throw new Judge0UnavailableException("OnlineCompiler.io API URL is not configured");
+            throw new ExecutionUnavailableException("Code execution service is temporarily unavailable.");
         }
         if (cfg.getApiKey() == null || cfg.getApiKey().isBlank()) {
-            throw new Judge0UnavailableException(
-                "OnlineCompiler.io API key is not configured. Set ONLINECOMPILER_API_KEY or configure JUDGE0_API_KEY."
+            throw new ExecutionUnavailableException(
+                "OnlineCompiler.io API key is not configured. Set ONLINECOMPILER_API_KEY."
             );
         }
 
@@ -65,21 +65,25 @@ public class OnlineCompilerClient {
             int code = ex.getStatusCode().value();
             log.warn("OnlineCompiler.io rejected request with HTTP status {}", code);
             if (code == 401 || code == 403) {
-                throw new Judge0UnavailableException(
-                    "OnlineCompiler.io authentication failed. Verify ONLINECOMPILER_API_KEY.",
+                throw new ExecutionUnavailableException(
+                    "Code execution service authentication failed. Verify ONLINECOMPILER_API_KEY.",
                     ex
                 );
             }
-            throw new Judge0UnavailableException("OnlineCompiler.io returned HTTP " + code, ex);
+            if (code == 408 || code == 504) {
+                throw new ExecutionTimeoutException("Timed out waiting for OnlineCompiler.io execution result", ex);
+            }
+            throw new ExecutionUnavailableException("Code execution service is temporarily unavailable.", ex);
         } catch (RestClientException ex) {
             if (isTimeoutException(ex)) {
-                throw new Judge0TimeoutException("Timed out waiting for OnlineCompiler.io execution result", ex);
+                throw new ExecutionTimeoutException("Timed out waiting for OnlineCompiler.io execution result", ex);
             }
-            throw new Judge0UnavailableException("OnlineCompiler.io execution service is unreachable", ex);
+            log.warn("OnlineCompiler.io connection failure: {}", ex.getMessage());
+            throw new ExecutionUnavailableException("Code execution service is temporarily unavailable.", ex);
         }
 
-        if (result == null) {
-            throw new Judge0UnavailableException("OnlineCompiler.io returned an empty response");
+        if (result == null || !result.isObject()) {
+            throw new ExecutionUnavailableException("Code execution service returned an invalid response.");
         }
 
         String stdout = result.hasNonNull("output") ? result.get("output").asText("") : "";
@@ -123,7 +127,7 @@ public class OnlineCompilerClient {
             stderr = errorText;
         }
 
-        return new Judge0Result(
+        return new ExecutionProviderResult(
             null,
             statusId,
             statusDescription,
@@ -132,13 +136,20 @@ public class OnlineCompilerClient {
             compileOutput,
             time,
             memoryKb,
+            exitCode,
             timedOut
         );
     }
 
     private static boolean isCompilationError(String lowerStatus, String lowerError) {
-        if (lowerStatus.contains("compile")) return true;
-        return lowerError.contains("error:") && (lowerError.contains(".java:") || lowerError.contains(".c:") || lowerError.contains(".cpp:"));
+        if (lowerStatus.contains("compile") || lowerStatus.contains("syntax")) {
+            return true;
+        }
+        if (lowerError.contains("syntaxerror:") || lowerError.contains("indentationerror:")) {
+            return true;
+        }
+        return lowerError.contains("error:")
+            && (lowerError.contains(".java:") || lowerError.contains(".c:") || lowerError.contains(".cpp:"));
     }
 
     private static String resolveCompilerId(String normalizedLanguage, AppProperties.OnlineCompiler cfg) {

@@ -134,7 +134,7 @@ const initialFiles: ProjectFileNode[] = [
   },
 ];
 
-describe('DevSync Phase 4 Monaco IDE Environment', () => {
+describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
@@ -142,7 +142,7 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
 
     vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
       status: 'UP',
-      service: 'devsync-backend',
+      service: 'astrocode-backend',
       version: '0.1.0',
       database: 'UP',
       timestamp: '2026-12-02T00:00:00Z',
@@ -305,7 +305,7 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
 
     vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
       provider: 'mock',
-      model: 'devsync-local-advisor',
+      model: 'astrocode-local-advisor',
       externalConfigured: false,
       rateLimitPerMinute: 15,
       maxCodeBytes: 32768,
@@ -336,7 +336,7 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
         fileName: 'Main.java',
         selectionSnippet: null,
         provider: 'mock',
-        model: 'devsync-local-advisor',
+        model: 'astrocode-local-advisor',
         latencyMs: 5,
         createdAt: '2026-12-02T17:00:01Z',
       },
@@ -356,7 +356,7 @@ describe('DevSync Phase 4 Monaco IDE Environment', () => {
 
     // Run button switches bottom panel to Output
     fireEvent.click(screen.getByRole('button', { name: /^Run$/i }));
-    expect(screen.getAllByText(/Judge0/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/OnlineCompiler\.io/i).length).toBeGreaterThanOrEqual(1);
 
     // Problems detection on unmatched brace
     fireEvent.change(screen.getByTestId('monaco-mock'), {
