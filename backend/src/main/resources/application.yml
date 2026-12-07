@@ -4,9 +4,9 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:devsync}
-    username: ${POSTGRES_USER:devsync}
-    password: ${POSTGRES_PASSWORD:devsync_dev_password}
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${POSTGRES_DB:postgres}?sslmode=require
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
     open-in-view: false
