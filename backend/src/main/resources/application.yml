@@ -4,7 +4,7 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:devsync}?sslmode=${DB_SSLMODE:disable}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:devsync}?sslmode=${DB_SSLMODE:disable}&sslfactory=${DB_SSL_FACTORY:org.postgresql.ssl.LibPQFactory}&tcpKeepAlive=true&connectTimeout=${DB_CONNECT_TIMEOUT:15}&socketTimeout=${DB_SOCKET_TIMEOUT:60}
     username: ${POSTGRES_USER:devsync}
     password: ${POSTGRES_PASSWORD:devsync_dev_password}
     driver-class-name: org.postgresql.Driver
@@ -13,7 +13,7 @@ spring:
       minimum-idle: ${DB_POOL_MIN_IDLE:1}
       idle-timeout: 180000
       max-lifetime: 600000
-      connection-timeout: 20000
+      connection-timeout: 30000
       keepalive-time: 60000
   jpa:
     open-in-view: false

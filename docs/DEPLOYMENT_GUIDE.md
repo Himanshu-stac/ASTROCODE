@@ -70,17 +70,22 @@ Browsers require HTTPS for `COOKIE_SECURE=true` and WebRTC camera/microphone/scr
 ASTROCODE includes ready-to-use Blueprint and Edge configs: [render.yaml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/render.yaml), [netlify.toml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/netlify.toml), and [frontend/public/_redirects](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/frontend/public/_redirects).
 
 ### Step 1: Supabase PostgreSQL (Already Provisioned)
-- Use Supabase's **Shared / Session Pooler** host on **port `5432`** (e.g. `aws-0-ap-southeast-1.pooler.supabase.com`), `DB_SSLMODE=require`, `DB_POOL_MAX_SIZE=5`, `DB_POOL_MIN_IDLE=1`.
+- Use Supabase's **Shared / Session Pooler** host on **port `5432`** (e.g. `aws-0-ap-southeast-1.pooler.supabase.com`), `DB_SSLMODE=verify-full`, `DB_SSL_FACTORY=org.postgresql.ssl.DefaultJavaSSLFactory`, `DB_POOL_MAX_SIZE=5`, `DB_POOL_MIN_IDLE=1`.
+- The backend image imports `Supabase Root 2021 CA` (`backend/src/main/resources/certs/supabase-prod-ca-2021.crt`) into the JVM truststore (`cacerts`) and runs `PostgresTlsInitializer` at startup to pre-warm TLS 1.3/X25519/PKIX primitives before HikariCP/Flyway open connections, preventing Supavisor's ~2-second post-`SSLRequest` handshake timeout on CPU-throttled containers (`0.1` vCPU).
 
 ### Step 2: Deploy Backend on Render (`astrocode-backend`)
 1. Push your latest commits to GitHub (`https://github.com/Himanshu-stac/ASTROCODE.git`).
-2. In **Render Dashboard -> New + -> Blueprint** (or **Web Service** using Docker `backend/Dockerfile`, context `backend`), connect your GitHub repository — Render reads [render.yaml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/render.yaml).
-3. Fill in the prompted `sync: false` secrets:
-   - `POSTGRES_PASSWORD`: Your raw Supabase database password
+2. In **Render Dashboard -> New + -> Blueprint** (or **Web Service** using Docker `backend/Dockerfile`, context `backend`, region `Singapore` for low latency to `ap-southeast-1`), connect your GitHub repository — Render reads [render.yaml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/render.yaml).
+3. **Important if updating an existing Render service**:
+   - Remove any manually added `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` variables (or set `SPRING_DATASOURCE_URL` explicitly to `jdbc:postgresql://aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory&tcpKeepAlive=true&connectTimeout=15&socketTimeout=60`) so `application.yml` / `application-prod.yml` controls SSL and socket parameters cleanly.
+   - Remove any `JAVA_TOOL_OPTIONS` forcing `-Djdk.tls.client.protocols=TLSv1.2`; TLS 1.3 works cleanly with `PostgresTlsInitializer` and eliminates extra handshake round trips.
+4. Fill in the prompted `sync: false` secrets:
+   - `POSTGRES_PASSWORD`: Your raw Supabase database password (verify it matches your active Supabase database password)
+   - `DB_SSLMODE=verify-full` and `DB_SSL_FACTORY=org.postgresql.ssl.DefaultJavaSSLFactory`
    - `ONLINECOMPILER_API_KEY`: Your OnlineCompiler.io API key
    - `CORS_ALLOWED_ORIGINS`: Temporary placeholder (update immediately after Netlify gives your live URL, e.g., `https://astrocode.netlify.app`)
    - Optional: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (`https://<your-site>.netlify.app/github/callback`), `AI_PROVIDER`, `AI_API_KEY`
-4. Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"UP","service":"astrocode-backend","database":"UP"}`.
+5. Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"UP","service":"astrocode-backend","database":"UP"}`.
 
 ### Step 3: Deploy Frontend on Netlify
 1. In **Netlify -> Add new site -> Import an existing project**, connect your GitHub repo (`netlify.toml` auto-sets `base = "frontend"`, `command = "npm ci && npm run build"`, `publish = "dist"`).

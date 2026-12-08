@@ -7,10 +7,18 @@ RUN mvn -B dependency:go-offline
 COPY src ./src
 RUN mvn -B -DskipTests clean package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-RUN addgroup -S devsync && adduser -S devsync -G devsync
+COPY src/main/resources/certs/supabase-prod-ca-2021.crt /tmp/supabase-prod-ca-2021.crt
+RUN keytool -importcert -noprompt -trustcacerts \
+      -alias supabase-root-2021 \
+      -file /tmp/supabase-prod-ca-2021.crt \
+      -keystore "$JAVA_HOME/lib/security/cacerts" \
+      -storepass changeit \
+    && rm -f /tmp/supabase-prod-ca-2021.crt \
+    && groupadd -r devsync \
+    && useradd -r -g devsync devsync
 USER devsync:devsync
 
 COPY --from=builder /app/target/*.jar app.jar
