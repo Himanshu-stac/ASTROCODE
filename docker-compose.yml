@@ -31,6 +31,9 @@ services:
       SERVER_PORT: 8080
       DB_HOST: postgres
       DB_PORT: 5432
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-5}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-1}
       POSTGRES_DB: ${POSTGRES_DB:-devsync}
       POSTGRES_USER: ${POSTGRES_USER:-devsync}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsync_dev_password}

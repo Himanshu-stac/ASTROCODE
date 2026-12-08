@@ -13,7 +13,8 @@
    cp .env.example .env
    ```
 2. Replace all placeholder secrets before deploying outside local development:
-   - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`: Dedicated PostgreSQL credentials.
+   - `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_SSLMODE`, `DB_POOL_MAX_SIZE`: Database settings.
+     - For **Supabase**, use the **Shared/Session Pooler** host on port `5432` (not transaction pooler port `6543`, so Flyway advisory locks and JDBC prepared statements work reliably), set `DB_SSLMODE=require`, and keep `DB_POOL_MAX_SIZE=5` (`.env` / container env). Note that special characters in your DB password only need percent-encoding inside `postgresql://...` URIs, not when passed separately via `POSTGRES_PASSWORD`.
    - `JWT_SECRET`: Unique random 256-bit+ secret (enforced at startup by `JwtService` whenever `SPRING_PROFILES_ACTIVE=prod`).
    - `GITHUB_TOKEN_ENCRYPTION_KEY`: Dedicated secret for encrypting stored GitHub OAuth tokens independently of `JWT_SECRET`.
    - `COOKIE_SECURE=true`: Required in HTTPS deployments so `devsync_refresh` cookies carry the `Secure` attribute.
