@@ -32,6 +32,6 @@ public class RoomWebSocketConfig implements WebSocketConfigurer {
         registry
             .addHandler(roomWebSocketHandler, "/ws/rooms/*")
             .addInterceptors(roomHandshakeInterceptor)
-            .setAllowedOrigins(origins);
+            .setAllowedOriginPatterns(origins);
     }
 }

@@ -7,6 +7,9 @@ import {
   colorForUser,
   encodeYjsStateBase64,
   extractActiveCollaborators,
+  getInterviewWebSocketUrl,
+  getRoomWebSocketUrl,
+  getYjsWebSocketBaseUrl,
 } from '../lib/collaboration';
 import type { ActiveCollaborator, ProjectMember } from '../types/api';
 
@@ -158,5 +161,17 @@ describe('ASTROCODE Yjs CRDT & Awareness', () => {
     expect(screen.getByText(/Active in File \(2\)/i)).toBeInTheDocument();
     expect(screen.getByText(/@bob_dev · Online/i)).toBeInTheDocument();
     expect(screen.getByText(/@carol_dev · Offline/i)).toBeInTheDocument();
+  });
+
+  it('normalizes VITE_WS_BASE_URL across Yjs, Rooms, and Interview WebSocket endpoints', () => {
+    vi.stubEnv('VITE_WS_BASE_URL', 'wss://astrocode-backend.onrender.com/ws');
+    expect(getYjsWebSocketBaseUrl()).toBe('wss://astrocode-backend.onrender.com/ws/yjs');
+    expect(getRoomWebSocketUrl('room-1', 'tok')).toBe(
+      'wss://astrocode-backend.onrender.com/ws/rooms/room-1?token=tok',
+    );
+    expect(getInterviewWebSocketUrl('int-1', 'tok')).toBe(
+      'wss://astrocode-backend.onrender.com/ws/interviews/int-1?token=tok',
+    );
+    vi.unstubAllEnvs();
   });
 });

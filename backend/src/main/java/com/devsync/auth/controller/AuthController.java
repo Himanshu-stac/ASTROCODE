@@ -76,7 +76,7 @@ public class AuthController {
         return ResponseCookie.from(appProperties.getJwt().getRefreshCookieName(), value)
             .httpOnly(true)
             .secure(appProperties.getJwt().isCookieSecure())
-            .sameSite("Lax")
+            .sameSite(appProperties.getJwt().getCookieSameSite())
             .path("/api/auth")
             .maxAge(maxAge)
             .build();

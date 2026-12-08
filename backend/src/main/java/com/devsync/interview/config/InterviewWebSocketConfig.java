@@ -32,6 +32,6 @@ public class InterviewWebSocketConfig implements WebSocketConfigurer {
         registry
             .addHandler(webSocketHandler, "/ws/interviews/*")
             .addInterceptors(handshakeInterceptor)
-            .setAllowedOrigins(origins);
+            .setAllowedOriginPatterns(origins);
     }
 }

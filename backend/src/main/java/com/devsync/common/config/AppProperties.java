@@ -57,6 +57,7 @@ public class AppProperties {
         private long refreshExpirationMs = 604_800_000L;
         private String refreshCookieName = "devsync_refresh";
         private boolean cookieSecure = false;
+        private String cookieSameSite = "Lax";
 
         public String getSecret() {
             return secret;
@@ -96,6 +97,14 @@ public class AppProperties {
 
         public void setCookieSecure(boolean cookieSecure) {
             this.cookieSecure = cookieSecure;
+        }
+
+        public String getCookieSameSite() {
+            return cookieSameSite;
+        }
+
+        public void setCookieSameSite(String cookieSameSite) {
+            this.cookieSameSite = cookieSameSite;
         }
     }
 

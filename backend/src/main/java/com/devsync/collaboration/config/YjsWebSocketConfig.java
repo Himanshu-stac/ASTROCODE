@@ -36,7 +36,7 @@ public class YjsWebSocketConfig implements WebSocketConfigurer {
         registry
             .addHandler(yjsWebSocketHandler, "/ws/yjs/*")
             .addInterceptors(yjsHandshakeInterceptor)
-            .setAllowedOrigins(origins);
+            .setAllowedOriginPatterns(origins);
     }
 
     @EventListener(WebServerInitializedEvent.class)

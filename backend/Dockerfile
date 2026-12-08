@@ -1,12 +1,11 @@
 # Multi-stage build for ASTROCODE Spring Boot Backend
-FROM eclipse-temurin:21-jdk-alpine AS builder
+FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 WORKDIR /app
 
 COPY pom.xml .
+RUN mvn -B dependency:go-offline
 COPY src ./src
-
-# Use Maven inside builder image
-RUN apk add --no-cache maven && mvn -B -DskipTests clean package
+RUN mvn -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
@@ -17,4 +16,4 @@ USER devsync:devsync
 COPY --from=builder /app/target/*.jar app.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Dserver.port=${PORT:-8080} -jar app.jar"]

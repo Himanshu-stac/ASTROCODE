@@ -20,41 +20,32 @@ export function colorForUser(userKey: string): string {
   return COLLABORATOR_PALETTE[hash % COLLABORATOR_PALETTE.length];
 }
 
-export function getYjsWebSocketBaseUrl(): string {
+function resolveWsEndpoint(channel: 'yjs' | 'rooms' | 'interviews'): string {
   const configured = import.meta.env.VITE_WS_BASE_URL;
-  if (configured) return configured.replace(/\/+$/, '');
+  if (configured) {
+    const normalizedOrigin = configured
+      .trim()
+      .replace(/^http:\/\//i, 'ws://')
+      .replace(/^https:\/\//i, 'wss://')
+      .replace(/\/ws\/(yjs|rooms|interviews)\/?$/i, '')
+      .replace(/\/ws\/?$/i, '')
+      .replace(/\/+$/, '');
+    return `${normalizedOrigin}/ws/${channel}`;
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws/yjs`;
+  return `${protocol}//${window.location.host}/ws/${channel}`;
+}
+
+export function getYjsWebSocketBaseUrl(): string {
+  return resolveWsEndpoint('yjs');
 }
 
 export function getRoomWebSocketUrl(roomId: string, token: string): string {
-  const configured = import.meta.env.VITE_WS_BASE_URL;
-  let wsOriginAndPrefix: string;
-  if (configured) {
-    wsOriginAndPrefix = configured.replace(/\/ws\/yjs\/?$/, '/ws/rooms').replace(/\/+$/, '');
-    if (!wsOriginAndPrefix.endsWith('/ws/rooms')) {
-      wsOriginAndPrefix = `${wsOriginAndPrefix}/ws/rooms`;
-    }
-  } else {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    wsOriginAndPrefix = `${protocol}//${window.location.host}/ws/rooms`;
-  }
-  return `${wsOriginAndPrefix}/${encodeURIComponent(roomId)}?token=${encodeURIComponent(token)}`;
+  return `${resolveWsEndpoint('rooms')}/${encodeURIComponent(roomId)}?token=${encodeURIComponent(token)}`;
 }
 
 export function getInterviewWebSocketUrl(sessionId: string, token: string): string {
-  const configured = import.meta.env.VITE_WS_BASE_URL;
-  let wsOriginAndPrefix: string;
-  if (configured) {
-    wsOriginAndPrefix = configured.replace(/\/ws\/yjs\/?$/, '/ws/interviews').replace(/\/+$/, '');
-    if (!wsOriginAndPrefix.endsWith('/ws/interviews')) {
-      wsOriginAndPrefix = `${wsOriginAndPrefix}/ws/interviews`;
-    }
-  } else {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    wsOriginAndPrefix = `${protocol}//${window.location.host}/ws/interviews`;
-  }
-  return `${wsOriginAndPrefix}/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(token)}`;
+  return `${resolveWsEndpoint('interviews')}/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(token)}`;
 }
 
 export function encodeYjsStateBase64(doc: Y.Doc): string {

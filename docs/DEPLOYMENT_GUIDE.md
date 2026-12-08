@@ -64,3 +64,34 @@ Browsers require HTTPS for `COOKIE_SECURE=true` and WebRTC camera/microphone/scr
 - API & Database readiness: `GET /api/health` (`{"status":"UP","database":"UP"}`)
 - Spring Actuator probes: `GET /actuator/health`
 - Persist and snapshot the `devsync_pgdata` Docker volume (or point `DB_HOST` to managed PostgreSQL with automated point-in-time recovery). Flyway migrations `V1`–`V10` execute automatically on startup.
+
+## 8. Cloud Deployment: Supabase + Render + Netlify
+
+ASTROCODE includes ready-to-use Blueprint and Edge configs: [render.yaml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/render.yaml), [netlify.toml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/netlify.toml), and [frontend/public/_redirects](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/frontend/public/_redirects).
+
+### Step 1: Supabase PostgreSQL (Already Provisioned)
+- Use Supabase's **Shared / Session Pooler** host on **port `5432`** (e.g. `aws-0-ap-southeast-1.pooler.supabase.com`), `DB_SSLMODE=require`, `DB_POOL_MAX_SIZE=5`, `DB_POOL_MIN_IDLE=1`.
+
+### Step 2: Deploy Backend on Render (`astrocode-backend`)
+1. Push your latest commits to GitHub (`https://github.com/Himanshu-stac/ASTROCODE.git`).
+2. In **Render Dashboard -> New + -> Blueprint** (or **Web Service** using Docker `backend/Dockerfile`, context `backend`), connect your GitHub repository — Render reads [render.yaml](file:///c:/Users/DELL/OneDrive/Desktop/DEVSYNC/render.yaml).
+3. Fill in the prompted `sync: false` secrets:
+   - `POSTGRES_PASSWORD`: Your raw Supabase database password
+   - `ONLINECOMPILER_API_KEY`: Your OnlineCompiler.io API key
+   - `CORS_ALLOWED_ORIGINS`: Temporary placeholder (update immediately after Netlify gives your live URL, e.g., `https://astrocode.netlify.app`)
+   - Optional: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (`https://<your-site>.netlify.app/github/callback`), `AI_PROVIDER`, `AI_API_KEY`
+4. Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"UP","service":"astrocode-backend","database":"UP"}`.
+
+### Step 3: Deploy Frontend on Netlify
+1. In **Netlify -> Add new site -> Import an existing project**, connect your GitHub repo (`netlify.toml` auto-sets `base = "frontend"`, `command = "npm ci && npm run build"`, `publish = "dist"`).
+2. Add **Site Environment Variables** before deploying:
+   - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`
+   - `VITE_WS_BASE_URL=wss://<your-render-service>.onrender.com/ws`
+3. Deploy site and note your HTTPS origin (e.g. `https://<your-site>.netlify.app`).
+
+### Step 4: Final Cross-Origin Link Check
+1. On **Render**, set:
+   - `CORS_ALLOWED_ORIGINS=https://<your-site>.netlify.app` *(exact origin, no trailing slash)*
+   - `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=None` *(or use the `/api/*` proxy rule in `netlify.toml` with `VITE_API_BASE_URL=/api` and `COOKIE_SAME_SITE=Lax` so Safari ITP never blocks refresh cookies)*
+   - Update `GITHUB_REDIRECT_URI=https://<your-site>.netlify.app/github/callback` (if using GitHub OAuth)
+2. Trigger a manual deploy on Render (and clear-cache redeploy on Netlify if you changed `VITE_*` vars).
