@@ -1,24 +1,23 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Code2, LogOut, PanelLeft, RefreshCw, Terminal, User } from 'lucide-react';
+import { LogOut, Moon, PanelLeft, Sun, Terminal, User } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { Badge } from '../ui/Badge';
+import { BrandLogo } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 
 interface NavbarProps {
   showSidebarToggle?: boolean;
+  onMobileSidebarToggle?: () => void;
 }
 
-export function Navbar({ showSidebarToggle = false }: NavbarProps) {
+export function Navbar({ showSidebarToggle = false, onMobileSidebarToggle }: NavbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { health, healthLoading, healthError, refreshHealth, toggleSidebar } = useAppStore(
+  const { uiTheme, toggleUiTheme, toggleSidebar } = useAppStore(
     useShallow((state) => ({
-      health: state.health,
-      healthLoading: state.healthLoading,
-      healthError: state.healthError,
-      refreshHealth: state.refreshHealth,
+      uiTheme: state.uiTheme,
+      toggleUiTheme: state.toggleUiTheme,
       toggleSidebar: state.toggleSidebar,
     })),
   );
@@ -30,56 +29,51 @@ export function Navbar({ showSidebarToggle = false }: NavbarProps) {
     })),
   );
 
-  const isHealthy = health?.status === 'UP' && health?.database === 'UP';
-
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
   return (
-    <header className="flex h-14 items-center justify-between border-b border-border-subtle bg-surface px-4">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border-subtle bg-surface/90 px-4 backdrop-blur-md">
       <div className="flex items-center gap-3">
         {showSidebarToggle && (
           <button
             type="button"
-            onClick={toggleSidebar}
+            onClick={onMobileSidebarToggle ?? toggleSidebar}
             aria-label="Toggle sidebar"
-            className="rounded-md p-1.5 text-content-secondary hover:bg-panel hover:text-content-primary"
+            className="rounded-md p-1.5 text-content-secondary transition-colors hover:bg-panel hover:text-content-primary"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
         )}
 
-        <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md border border-accent-primary/40 bg-accent-primary/15 text-accent-primary">
-            <Code2 className="h-4 w-4" />
-          </div>
-          <span className="text-sm font-semibold tracking-tight text-content-primary">
-            ASTROCODE
-          </span>
-          <Badge variant="default" className="hidden sm:inline-flex font-mono text-[10px]">
-            CHILL, PILL and CODE
-          </Badge>
+        <Link to="/" className="focus:outline-none">
+          <BrandLogo size="sm" />
         </Link>
 
-        <nav className="ml-4 hidden items-center gap-1 md:flex">
-          <Link
-            to="/"
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              location.pathname === '/'
-                ? 'bg-panel text-content-primary'
-                : 'text-content-secondary hover:text-content-primary'
-            }`}
-          >
-            Overview
-          </Link>
-          {isAuthenticated && (
+        <nav aria-label="Primary navigation" className="ml-4 hidden items-center gap-1 md:flex">
+          {!isAuthenticated ? (
+            <>
+              <a
+                href="/#features"
+                className="rounded-md px-3 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:text-content-primary"
+              >
+                Features
+              </a>
+              <a
+                href="/#how-it-works"
+                className="rounded-md px-3 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:text-content-primary"
+              >
+                How it works
+              </a>
+            </>
+          ) : (
             <>
               <Link
                 to="/dashboard"
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  location.pathname.startsWith('/dashboard') || location.pathname.startsWith('/projects')
+                  location.pathname === '/dashboard'
                     ? 'bg-panel text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
@@ -87,65 +81,56 @@ export function Navbar({ showSidebarToggle = false }: NavbarProps) {
                 Dashboard
               </Link>
               <Link
-                to="/workspace"
+                to="/dashboard?tab=projects"
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  location.pathname.startsWith('/workspace')
+                  location.pathname.startsWith('/projects')
                     ? 'bg-panel text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
-                Workspace Shell
+                Projects
               </Link>
               <Link
-                to="/profile"
+                to="/dashboard?tab=rooms"
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  location.pathname.startsWith('/profile')
+                  location.pathname.startsWith('/rooms')
                     ? 'bg-panel text-content-primary'
                     : 'text-content-secondary hover:text-content-primary'
                 }`}
               >
-                Profile
+                Rooms
+              </Link>
+              <Link
+                to="/dashboard?tab=interviews"
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  location.pathname.startsWith('/interviews')
+                    ? 'bg-panel text-content-primary'
+                    : 'text-content-secondary hover:text-content-primary'
+                }`}
+              >
+                Interviews
               </Link>
             </>
           )}
         </nav>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => void refreshHealth()}
-          title="Refresh backend & database connectivity"
-          className="hidden sm:inline-flex items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1 text-xs transition-colors hover:border-border-strong"
+          onClick={toggleUiTheme}
+          aria-label={uiTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={uiTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-canvas text-content-secondary transition-colors hover:border-border-strong hover:text-content-primary"
         >
-          <span
-            className={`h-2 w-2 rounded-full ${
-              healthLoading
-                ? 'animate-pulse bg-status-warning'
-                : isHealthy
-                  ? 'bg-status-success'
-                  : 'bg-status-error'
-            }`}
-          />
-          <span className="font-mono text-[11px] text-content-secondary">
-            {healthLoading
-              ? 'Checking API...'
-              : isHealthy
-                ? 'API + DB: UP'
-                : healthError
-                  ? 'API: OFFLINE'
-                  : 'API: DEGRADED'}
-          </span>
-          <RefreshCw
-            className={`h-3 w-3 text-content-muted ${healthLoading ? 'animate-spin' : ''}`}
-          />
+          {uiTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
 
         {isAuthenticated && user ? (
           <div className="flex items-center gap-2">
             <Link
               to="/profile"
-              className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-panel px-2.5 py-1 text-xs text-content-primary hover:border-border-strong"
+              className="hidden items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 text-xs text-content-primary transition-colors hover:border-border-strong sm:inline-flex"
             >
               <User className="h-3.5 w-3.5 text-accent-primary" />
               <span className="font-mono text-[11px]">@{user.username}</span>
@@ -154,7 +139,8 @@ export function Navbar({ showSidebarToggle = false }: NavbarProps) {
             {location.pathname === '/' && (
               <Link to="/dashboard">
                 <Button size="sm" leftIcon={<Terminal className="h-3.5 w-3.5" />}>
-                  Open Dashboard
+                  <span className="sm:hidden">Dashboard</span>
+                  <span className="hidden sm:inline">Open Dashboard</span>
                 </Button>
               </Link>
             )}
@@ -173,11 +159,11 @@ export function Navbar({ showSidebarToggle = false }: NavbarProps) {
           <div className="flex items-center gap-2">
             <Link to="/login">
               <Button variant="ghost" size="sm">
-                Sign In
+                Sign in
               </Button>
             </Link>
             <Link to="/register">
-              <Button size="sm">Get Started</Button>
+              <Button size="sm">Get started</Button>
             </Link>
           </div>
         )}

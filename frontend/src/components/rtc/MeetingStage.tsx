@@ -239,12 +239,6 @@ export function MeetingStage({
             {room.name} — Meeting
           </span>
           <Badge variant={conn.variant}>{conn.label}</Badge>
-          <span className="hidden rounded border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] text-content-secondary md:inline-flex">
-            {strategy.modeLabel}
-          </span>
-          {strategy.sfuRecommended && (
-            <Badge variant="warning">SFU recommended (&gt; mesh threshold)</Badge>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5">

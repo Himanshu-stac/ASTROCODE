@@ -66,7 +66,7 @@ export function useCodeExecution({
 
     setExecuting(true);
     setExecutionError(null);
-    onLog?.('info', `Executing ${selectedFile.name} (${normalizedLang.toUpperCase()}) via OnlineCompiler.io...`);
+    onLog?.('info', `Executing ${selectedFile.name} (${normalizedLang.toUpperCase()})...`);
 
     try {
       const result = await executeCode({

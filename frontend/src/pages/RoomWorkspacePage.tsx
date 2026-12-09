@@ -657,30 +657,33 @@ export function RoomWorkspacePage() {
         </div>
       )}
 
-      {inCall && meetingView === 'code' && (
+      {/* Persistent Meeting Stage (docked above IDE or full stage) */}
+      {inCall && (
         <ErrorBoundary compact fallbackTitle="Meeting stage failed to load">
-          <Suspense fallback={<PanelLoader label="Loading meeting controls..." />}>
+          <Suspense
+            fallback={
+              <PanelLoader
+                label={
+                  meetingView === 'code'
+                    ? 'Loading meeting controls...'
+                    : 'Loading meeting stage...'
+                }
+              />
+            }
+          >
             <MeetingStage
               {...meetingStageProps}
-              compactDock
-              onSwitchToCodeView={() => setMeetingView('stage')}
+              compactDock={meetingView === 'code'}
+              onSwitchToCodeView={() =>
+                setMeetingView((current) => (current === 'stage' ? 'code' : 'stage'))
+              }
             />
           </Suspense>
         </ErrorBoundary>
       )}
 
-      {/* Main Meeting Stage or Split IDE Area */}
-      {inCall && meetingView === 'stage' ? (
-        <ErrorBoundary compact fallbackTitle="Meeting stage failed to load">
-          <Suspense fallback={<PanelLoader label="Loading meeting stage..." />}>
-            <MeetingStage
-              {...meetingStageProps}
-              onSwitchToCodeView={() => setMeetingView('code')}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      ) : (
-      <div className="flex flex-1 overflow-hidden">
+      {/* Persistent Split IDE Area (preserved across meeting view toggles) */}
+      <div className={inCall && meetingView === 'stage' ? 'hidden' : 'flex flex-1 overflow-hidden'}>
         {leftOpen && (
           <div className="w-64 shrink-0 overflow-hidden">
             <IdeLeftSidebar
@@ -928,22 +931,21 @@ export function RoomWorkspacePage() {
           </aside>
         )}
       </div>
-      )}
 
       {/* Footer Status Bar */}
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border-subtle bg-surface px-3 font-mono text-[11px] text-content-muted">
         <div className="flex items-center gap-3">
           <span>{activeProject.name}</span>
           <span>
-            CRDT:{' '}
+            Sync:{' '}
             {connectionStatus === 'connected' && crdtSynced
-              ? 'Synced'
+              ? 'Connected'
               : connectionStatus === 'connecting'
                 ? 'Connecting'
                 : 'Offline'}
           </span>
           <span>
-            Room WS: {wsStatus}
+            Session: {wsStatus}
           </span>
           <span>Live Cursors: {activeCollaborators.length}</span>
           <button

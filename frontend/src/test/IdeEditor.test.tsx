@@ -292,7 +292,7 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Polyglot IDE Lab')).toBeInTheDocument();
-      expect(screen.getByText('mock')).toBeInTheDocument();
+      expect(screen.getByText('ASTROCODE AI')).toBeInTheDocument();
     });
 
     // Theme & minimap toggles
@@ -361,7 +361,7 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
     await waitFor(() => {
       expect(screen.getByText('Accepted')).toBeInTheDocument();
     });
-    expect(screen.getAllByText(/OnlineCompiler\.io/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Execution Output/i).length).toBeGreaterThanOrEqual(1);
 
     // Problems detection on unmatched brace
     fireEvent.change(screen.getByTestId('monaco-mock'), {

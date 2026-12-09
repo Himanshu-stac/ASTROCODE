@@ -182,7 +182,7 @@ export function ProfilePage() {
                 label="Email Address"
                 value={user.email}
                 disabled
-                hint="Email cannot be changed in this phase."
+                hint="Account email is tied to your login credentials."
               />
 
               <div className="flex flex-col gap-1.5">

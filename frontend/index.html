@@ -5,22 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="ASTROCODE (CHILL, PILL and CODE) — real-time collaborative coding IDE, OnlineCompiler.io execution, WebRTC meetings, GitHub sync, and technical interview workspaces."
+      content="ASTROCODE (CHILL, PILL and CODE) — An AI-powered collaborative coding workspace for developers, teams and technical interviews."
     />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%236366F1'/%3E%3Cpath d='M12 10L6 16l6 6M20 10l6 6-6 6M18 8l-4 16' stroke='%23ffffff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234F46E5'/%3E%3Cpath d='M12 10L6 16l6 6M20 10l6 6-6 6M18 8l-4 16' stroke='%23ffffff' stroke-width='2.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
-    <title>ASTROCODE — CHILL, PILL and CODE</title>
+    <title>ASTROCODE — Code together. Build smarter.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('astrocode_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0F19] text-[#F9FAFB] antialiased selection:bg-[#6366F1]/30 selection:text-[#F9FAFB]">
+  <body class="bg-canvas text-content-primary antialiased selection:bg-accent-primary/25 selection:text-content-primary">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

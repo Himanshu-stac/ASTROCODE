@@ -51,7 +51,7 @@ describe('ASTROCODE AI Assistant Panel', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('openai')).toBeInTheDocument();
+      expect(screen.getByText('ASTROCODE AI')).toBeInTheDocument();
       expect(screen.getByTestId('ai-selection-preview')).toHaveTextContent('int fact(int n)');
       expect(screen.getByText(/Compiler error attached/i)).toBeInTheDocument();
     });

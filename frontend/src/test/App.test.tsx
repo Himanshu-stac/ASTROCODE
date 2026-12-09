@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import * as api from '../lib/api';
@@ -11,15 +11,12 @@ vi.mock('@monaco-editor/react', () => ({
   ),
 }));
 
-describe('ASTROCODE App Phase 1 Shell', () => {
+describe('ASTROCODE Public Product Shell & Theme', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.history.pushState({}, '', '/');
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
-    useAppStore.setState({
-      health: null,
-      healthLoading: false,
-      healthError: null,
-    });
+    useAppStore.getState().setUiTheme('dark');
     useAuthStore.setState({
       user: null,
       accessToken: null,
@@ -31,33 +28,32 @@ describe('ASTROCODE App Phase 1 Shell', () => {
     });
   });
 
-  it('renders landing page and displays live backend + database health', async () => {
-    vi.spyOn(api, 'fetchBackendHealth').mockResolvedValue({
-      status: 'UP',
-      service: 'astrocode-backend',
-      version: '0.1.0',
-      database: 'UP',
-      timestamp: '2026-12-02T00:00:00Z',
-    });
-
+  it('renders product-focused ASTROCODE landing page without technical stack clutter', () => {
     render(<App />);
 
-    expect(screen.getByText(/Real-time collaborative coding/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Code together\./i })).toBeInTheDocument();
+    expect(screen.getByText(/Build smarter\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/CHILL, PILL and CODE/i).length).toBeGreaterThanOrEqual(1);
 
-    await waitFor(() => {
-      expect(screen.getByText(/API \+ DB: UP/i)).toBeInTheDocument();
-      expect(screen.getByText(/Connected \(UP\)/i)).toBeInTheDocument();
-    });
+    expect(screen.getByText('Intelligent coding workspace')).toBeInTheDocument();
+    expect(screen.getByText('Real-time collaboration')).toBeInTheDocument();
+    expect(screen.getByText('AI coding assistant')).toBeInTheDocument();
+    expect(screen.getByText('Technical interviews')).toBeInTheDocument();
+
+    expect(screen.queryByText(/Spring Boot API/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PostgreSQL \+ Flyway/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/API \+ DB:/i)).not.toBeInTheDocument();
   });
 
-  it('shows offline state cleanly when backend is unreachable', async () => {
-    vi.spyOn(api, 'fetchBackendHealth').mockRejectedValue(new Error('Network Error'));
-
+  it('switches workspace preview languages and toggles light/dark theme cleanly', () => {
     render(<App />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/API: OFFLINE/i)).toBeInTheDocument();
-      expect(screen.getByText(/Disconnected/i)).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'python' }));
+    expect(screen.getAllByText('two_sum.py').length).toBeGreaterThanOrEqual(1);
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Switch to light theme/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(useAppStore.getState().uiTheme).toBe('light');
   });
 });

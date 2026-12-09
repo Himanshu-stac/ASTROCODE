@@ -135,13 +135,13 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
       role="dialog"
       aria-modal="true"
       aria-label="Create Technical Interview Room"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
           <div className="flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
+            <Briefcase className="h-4 w-4 text-accent-primary" />
+            <h2 className="text-sm font-semibold text-content-primary">
               Create Technical Interview Room
             </h2>
           </div>
@@ -149,7 +149,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
             type="button"
             onClick={onClose}
             aria-label="Close create interview modal"
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded p-1 text-content-muted hover:bg-panel hover:text-content-primary"
           >
             <X className="h-4 w-4" />
           </button>
@@ -157,14 +157,14 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs">
           {error && (
-            <div role="alert" className="rounded-md border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-rose-200">
+            <div role="alert" className="rounded-md border border-status-error/40 bg-status-error/10 px-3 py-2 text-status-error">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <label htmlFor="interview-title" className="mb-1 block font-medium text-slate-300">
+              <label htmlFor="interview-title" className="mb-1 block font-medium text-content-secondary">
                 Session Title
               </label>
               <input
@@ -172,19 +172,19 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="interview-difficulty" className="mb-1 block font-medium text-slate-300">
+              <label htmlFor="interview-difficulty" className="mb-1 block font-medium text-content-secondary">
                 Difficulty
               </label>
               <select
                 id="interview-difficulty"
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary focus:border-accent-primary focus:outline-none"
               >
                 <option value="EASY">Easy</option>
                 <option value="MEDIUM">Medium</option>
@@ -194,7 +194,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
           </div>
 
           <div>
-            <label htmlFor="interview-desc" className="mb-1 block font-medium text-slate-300">
+            <label htmlFor="interview-desc" className="mb-1 block font-medium text-content-secondary">
               Session Context / Notes (Optional)
             </label>
             <input
@@ -203,20 +203,20 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Backend SWE II — Algorithms & Clean Coding"
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary placeholder:text-content-muted focus:border-accent-primary focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="interview-language" className="mb-1 block font-medium text-slate-300">
+              <label htmlFor="interview-language" className="mb-1 block font-medium text-content-secondary">
                 Primary Language
               </label>
               <select
                 id="interview-language"
                 value={defaultLanguage}
                 onChange={(e) => handleDefaultLangChange(e.target.value)}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary focus:border-accent-primary focus:outline-none"
               >
                 {ALL_LANGUAGES.map((lang) => (
                   <option key={lang.id} value={lang.id}>
@@ -227,7 +227,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
             </div>
 
             <div>
-              <label htmlFor="interview-duration" className="mb-1 block font-medium text-slate-300">
+              <label htmlFor="interview-duration" className="mb-1 block font-medium text-content-secondary">
                 Duration (minutes)
               </label>
               <input
@@ -237,12 +237,12 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 max={240}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value) || 45)}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="interview-email" className="mb-1 block font-medium text-slate-300">
+              <label htmlFor="interview-email" className="mb-1 block font-medium text-content-secondary">
                 Candidate Email (Optional)
               </label>
               <input
@@ -251,13 +251,13 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 value={invitedEmail}
                 onChange={(e) => setInvitedEmail(e.target.value)}
                 placeholder="Open invite if blank"
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary placeholder:text-content-muted focus:border-accent-primary focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <span className="mb-1.5 block font-medium text-slate-300">Allowed Languages</span>
+            <span className="mb-1.5 block font-medium text-content-secondary">Allowed Languages</span>
             <div className="flex flex-wrap gap-1.5">
               {ALL_LANGUAGES.map((lang) => {
                 const active = allowedLanguages.includes(lang.id);
@@ -268,8 +268,8 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                     onClick={() => toggleAllowedLanguage(lang.id)}
                     className={`rounded border px-2 py-1 text-[11px] font-medium transition ${
                       active
-                        ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-200'
-                        : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
+                        ? 'border-accent-primary/60 bg-accent-primary/15 text-accent-primary'
+                        : 'border-border-subtle bg-canvas text-content-muted hover:border-border-strong'
                     }`}
                   >
                     {lang.label}
@@ -279,30 +279,30 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-border-subtle bg-panel p-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center gap-2 text-content-primary">
               <input
                 type="checkbox"
                 checked={startImmediately}
                 onChange={(e) => setStartImmediately(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                className="rounded border-border-subtle bg-canvas text-accent-primary"
               />
               Start timer immediately
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+            <label className="flex cursor-pointer items-center gap-2 text-content-primary">
               <input
                 type="checkbox"
                 checked={allowCandidateAi}
                 onChange={(e) => setAllowCandidateAi(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                className="rounded border-border-subtle bg-canvas text-accent-primary"
               />
               Allow Candidate AI Assistant (restricted if off)
             </label>
 
             {!startImmediately && (
               <div className="sm:col-span-2">
-                <label htmlFor="interview-scheduled-for" className="mb-1 block text-[11px] font-medium text-slate-400">
+                <label htmlFor="interview-scheduled-for" className="mb-1 block text-[11px] font-medium text-content-muted">
                   Scheduled Start Time
                 </label>
                 <input
@@ -310,13 +310,13 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                   type="datetime-local"
                   value={scheduledFor}
                   onChange={(e) => setScheduledFor(e.target.value)}
-                  className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-1.5 text-content-primary focus:border-accent-primary focus:outline-none"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="interview-exec-timeout" className="mb-1 block text-[11px] font-medium text-slate-400">
+              <label htmlFor="interview-exec-timeout" className="mb-1 block text-[11px] font-medium text-content-muted">
                 Execution Time Limit (seconds)
               </label>
               <input
@@ -326,12 +326,12 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 max={30}
                 value={executionTimeoutSeconds}
                 onChange={(e) => setExecutionTimeoutSeconds(Number(e.target.value) || 5)}
-                className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-2.5 py-1 text-content-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="interview-mem-limit" className="mb-1 block text-[11px] font-medium text-slate-400">
+              <label htmlFor="interview-mem-limit" className="mb-1 block text-[11px] font-medium text-content-muted">
                 Memory Limit (MB)
               </label>
               <input
@@ -341,13 +341,13 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 max={1024}
                 value={memoryLimitMb}
                 onChange={(e) => setMemoryLimitMb(Number(e.target.value) || 256)}
-                className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-md border border-border-subtle bg-canvas px-2.5 py-1 text-content-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="interview-problem-title" className="mb-1 block font-medium text-slate-300">
+            <label htmlFor="interview-problem-title" className="mb-1 block font-medium text-content-secondary">
               Problem Title
             </label>
             <input
@@ -355,12 +355,12 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
               type="text"
               value={problemTitle}
               onChange={(e) => setProblemTitle(e.target.value)}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 text-content-primary focus:border-accent-primary focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="interview-problem-desc" className="mb-1 block font-medium text-slate-300">
+            <label htmlFor="interview-problem-desc" className="mb-1 block font-medium text-content-secondary">
               Problem Statement
             </label>
             <textarea
@@ -368,12 +368,12 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
               rows={4}
               value={problemDescription}
               onChange={(e) => setProblemDescription(e.target.value)}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 font-mono text-content-primary focus:border-accent-primary focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="interview-starter" className="mb-1 block font-medium text-slate-300">
+            <label htmlFor="interview-starter" className="mb-1 block font-medium text-content-secondary">
               Custom Starter Code (Optional)
             </label>
             <textarea
@@ -382,27 +382,27 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
               value={starterCode}
               onChange={(e) => setStarterCode(e.target.value)}
               placeholder="Leave blank for language default template"
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-border-subtle bg-canvas px-3 py-2 font-mono text-content-primary placeholder:text-content-muted focus:border-accent-primary focus:outline-none"
             />
           </div>
 
-          <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+          <div className="space-y-2 rounded-lg border border-border-subtle bg-panel p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-slate-200">
+              <span className="font-semibold text-content-primary">
                 Coding Test Cases ({testCases.length})
               </span>
               <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() => addTestCaseRow(false)}
-                  className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-200 hover:bg-emerald-500/20"
+                  className="inline-flex items-center gap-1 rounded border border-status-success/40 bg-status-success/10 px-2 py-1 text-[11px] text-status-success hover:bg-status-success/20"
                 >
                   <Plus className="h-3 w-3" /> Public Case
                 </button>
                 <button
                   type="button"
                   onClick={() => addTestCaseRow(true)}
-                  className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 hover:bg-amber-500/20"
+                  className="inline-flex items-center gap-1 rounded border border-status-warning/40 bg-status-warning/10 px-2 py-1 text-[11px] text-status-warning hover:bg-status-warning/20"
                 >
                   <Plus className="h-3 w-3" /> Hidden Case
                 </button>
@@ -410,7 +410,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
             </div>
 
             {testCases.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-content-muted">
                 Optional: add public/hidden stdin &amp; expected stdout test cases for automatic grading. You can also manage them inside the room.
               </p>
             ) : (
@@ -418,7 +418,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 {testCases.map((tc, idx) => (
                   <div
                     key={idx}
-                    className="space-y-2 rounded border border-slate-800 bg-slate-900/90 p-2.5"
+                    className="space-y-2 rounded border border-border-subtle bg-surface p-2.5"
                   >
                     <div className="flex items-center gap-2">
                       <input
@@ -426,9 +426,9 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                         value={tc.title}
                         onChange={(e) => updateTestCaseRow(idx, { title: e.target.value })}
                         placeholder="Case title"
-                        className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
+                        className="flex-1 rounded border border-border-subtle bg-canvas px-2 py-1 text-content-primary"
                       />
-                      <label className="flex items-center gap-1 text-[11px] text-slate-300">
+                      <label className="flex items-center gap-1 text-[11px] text-content-secondary">
                         <input
                           type="checkbox"
                           checked={Boolean(tc.hidden)}
@@ -440,7 +440,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                         type="button"
                         onClick={() => removeTestCaseRow(idx)}
                         aria-label="Remove test case"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-300"
+                        className="rounded p-1 text-content-muted hover:bg-panel hover:text-status-error"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -451,14 +451,14 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                         value={tc.input ?? ''}
                         onChange={(e) => updateTestCaseRow(idx, { input: e.target.value })}
                         placeholder="stdin (optional)"
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-100"
+                        className="w-full rounded border border-border-subtle bg-canvas px-2 py-1 font-mono text-[11px] text-content-primary"
                       />
                       <textarea
                         rows={2}
                         value={tc.expectedOutput}
                         onChange={(e) => updateTestCaseRow(idx, { expectedOutput: e.target.value })}
                         placeholder="Expected stdout"
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-100"
+                        className="w-full rounded border border-border-subtle bg-canvas px-2 py-1 font-mono text-[11px] text-content-primary"
                       />
                     </div>
                   </div>

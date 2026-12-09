@@ -4,11 +4,43 @@
 
 @layer base {
   :root {
+    color-scheme: light;
+    --bg-canvas: 250 250 252;
+    --bg-surface: 255 255 255;
+    --bg-panel: 243 244 248;
+    --border-subtle: 226 228 236;
+    --border-strong: 201 205 219;
+    --accent-primary: 79 70 229;
+    --accent-primary-hover: 67 56 202;
+    --accent-secondary: 109 40 217;
+    --status-success: 5 150 105;
+    --status-error: 220 38 38;
+    --status-warning: 217 119 6;
+    --text-primary: 17 24 39;
+    --text-secondary: 75 85 99;
+    --text-muted: 107 114 128;
+  }
+
+  .dark {
     color-scheme: dark;
+    --bg-canvas: 11 12 16;
+    --bg-surface: 18 19 26;
+    --bg-panel: 25 27 36;
+    --border-subtle: 38 41 54;
+    --border-strong: 58 62 82;
+    --accent-primary: 124 108 242;
+    --accent-primary-hover: 108 92 231;
+    --accent-secondary: 139 92 246;
+    --status-success: 16 185 129;
+    --status-error: 239 68 68;
+    --status-warning: 245 158 11;
+    --text-primary: 244 244 248;
+    --text-secondary: 161 164 179;
+    --text-muted: 113 117 135;
   }
 
   body {
-    @apply bg-canvas text-content-primary font-sans;
+    @apply bg-canvas text-content-primary font-sans transition-colors duration-150;
   }
 
   * {
@@ -18,19 +50,19 @@
 
 /* Subtle developer scrollbar styling */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0F19;
+  background: rgb(var(--bg-canvas));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1F2937;
-  border-radius: 4px;
+  background: rgb(var(--border-subtle));
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #374151;
+  background: rgb(var(--border-strong));
 }

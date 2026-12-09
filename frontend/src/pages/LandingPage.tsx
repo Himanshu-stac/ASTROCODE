@@ -1,34 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Bot,
-  CheckCircle2,
+  Briefcase,
+  Check,
   Code2,
-  Database,
-  GitBranch,
-  History,
+  FolderGit2,
   Play,
-  Server,
-  Shield,
+  Terminal,
   Users,
-  Video,
-  XCircle,
 } from 'lucide-react';
 import { LandingCodePreview } from '../components/ide/LandingCodePreview';
 import { Navbar } from '../components/layout/Navbar';
-import { Badge } from '../components/ui/Badge';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import { Button } from '../components/ui/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
-import { useAppStore } from '../store/useAppStore';
+import { Modal } from '../components/ui/Modal';
 import { useAuthStore } from '../store/useAuthStore';
 
-const CODE_SAMPLES: Record<'java' | 'python' | 'cpp', { filename: string; code: string }> = {
+const CODE_SAMPLES: Record<'java' | 'python' | 'cpp', { filename: string; output: string; code: string }> = {
   java: {
-    filename: 'CollaborativeSolver.java',
+    filename: 'TwoSumSolver.java',
+    output: 'Matched indices: [0, 1]  (24ms)',
     code: `import java.util.*;
 
-public class CollaborativeSolver {
+public class TwoSumSolver {
     public static int[] twoSum(int[] nums, int target) {
         Map<Integer, Integer> seen = new HashMap<>();
         for (int i = 0; i < nums.length; i++) {
@@ -43,7 +39,8 @@ public class CollaborativeSolver {
 }`,
   },
   python: {
-    filename: 'sync_engine.py',
+    filename: 'two_sum.py',
+    output: 'Matched indices: [0, 1]  (18ms)',
     code: `from typing import List
 
 def two_sum(nums: List[int], target: int) -> List[int]:
@@ -53,11 +50,11 @@ def two_sum(nums: List[int], target: int) -> List[int]:
         if complement in seen:
             return [seen[complement], index]
         seen[value] = index
-    return []
-`,
+    return []`,
   },
   cpp: {
-    filename: 'main.cpp',
+    filename: 'solver.cpp',
+    output: 'Matched indices: [0, 1]  (12ms)',
     code: `#include <unordered_map>
 #include <vector>
 
@@ -75,221 +72,339 @@ std::vector<int> twoSum(const std::vector<int>& nums, int target) {
   },
 };
 
-const capabilities = [
+const CORE_CAPABILITIES = [
   {
     icon: Code2,
-    title: 'CRDT Collaborative Editor',
-    desc: 'Monaco Editor paired with Yjs conflict-free synchronization, live cursors, and collaborator presence.',
+    title: 'Intelligent coding workspace',
+    description:
+      'Edit multi-file repositories with instant language switching, integrated code execution, version snapshots, and GitHub synchronization.',
   },
   {
-    icon: Play,
-    title: 'OnlineCompiler.io Code Execution',
-    desc: 'Run Java, Python, C, and C++ reliably through backend-mediated OnlineCompiler.io execution with resource bounds.',
-  },
-  {
-    icon: Video,
-    title: 'WebRTC Audio, Video & Chat',
-    desc: 'Low-latency peer calls, screen sharing, and persistent room chat routed via Spring WebSocket signaling.',
+    icon: Users,
+    title: 'Real-time collaboration',
+    description:
+      'Work together in coding rooms with live cursors, shared file trees, inline team chat, and built-in audio, video, and screen sharing.',
   },
   {
     icon: Bot,
-    title: 'Backend-Mediated AI Assistant',
-    desc: 'Context-aware explanations, complexity analysis, bug hunting, and test generation with configurable LLMs.',
+    title: 'AI coding assistant',
+    description:
+      'Explain complex functions, catch subtle edge-case bugs, generate targeted unit tests, and analyze complexity directly in context.',
   },
   {
-    icon: GitBranch,
-    title: 'GitHub OAuth & Sync',
-    desc: 'Import repositories, browse branches, and commit/push changes without exposing tokens to the browser.',
-  },
-  {
-    icon: History,
-    title: 'Version Checkpoints & Interviews',
-    desc: 'Debounced snapshots with diff/restore alongside dedicated technical interview rooms with timers & private notes.',
+    icon: Briefcase,
+    title: 'Technical interviews',
+    description:
+      'Host structured coding interviews with synchronized timers, automated public and hidden test cases, private interviewer notes, and exportable reports.',
   },
 ];
 
+const WORKFLOW_STEPS = [
+  {
+    step: '01',
+    icon: FolderGit2,
+    title: 'Create or import a project',
+    description:
+      'Start cleanly from a template or bring in an existing GitHub repository with full directory structure preserved.',
+  },
+  {
+    step: '02',
+    icon: Users,
+    title: 'Collaborate in real time',
+    description:
+      'Open a coding room or interview link to co-edit files, run code together, and talk over voice, video, or chat.',
+  },
+  {
+    step: '03',
+    icon: Check,
+    title: 'Review, ship, or evaluate',
+    description:
+      'Compare version snapshots, push commits directly to GitHub, or complete structured interview rubrics and reports.',
+  },
+];
+
+type FooterDocKey = 'docs' | 'support' | 'privacy' | null;
+
 export function LandingPage() {
   const [lang, setLang] = useState<'java' | 'python' | 'cpp'>('java');
-  const health = useAppStore((state) => state.health);
-  const healthLoading = useAppStore((state) => state.healthLoading);
-  const healthError = useAppStore((state) => state.healthError);
-  const refreshHealth = useAppStore((state) => state.refreshHealth);
+  const [footerModal, setFooterModal] = useState<FooterDocKey>(null);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  useEffect(() => {
-    void refreshHealth();
-  }, [refreshHealth]);
-
-  const isHealthy = health?.status === 'UP' && health?.database === 'UP';
-
   return (
-    <div className="min-h-screen bg-canvas text-content-primary">
+    <div className="flex min-h-screen flex-col bg-canvas text-content-primary">
       <Navbar />
 
-      <main className="mx-auto max-w-6xl px-6 py-12 space-y-14">
+      <main className="flex-1">
         {/* Hero */}
-        <section className="grid gap-10 lg:grid-cols-12 lg:items-center">
-          <div className="space-y-6 lg:col-span-6">
-            <div className="flex items-center gap-2">
-              <Badge variant="accent">ASTROCODE • CHILL, PILL and CODE</Badge>
-              <Badge variant="cyan">Java + Spring Boot + React + Yjs</Badge>
-            </div>
+        <section className="relative overflow-hidden border-b border-border-subtle">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.12),transparent_68%)]"
+          />
 
-            <h1 className="text-3xl font-semibold tracking-tight text-content-primary sm:text-4xl">
-              Real-time collaborative coding engineered for teams and technical interviews.
-            </h1>
-
-            <p className="text-sm leading-relaxed text-content-secondary sm:text-base">
-              ASTROCODE unifies Monaco editing, CRDT conflict resolution, OnlineCompiler.io code execution,
-              WebRTC calls, GitHub sync, version checkpoints, and AI assistance inside one cohesive
-              browser workspace.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to={isAuthenticated ? '/dashboard' : '/register'}>
-                <Button size="lg" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                  {isAuthenticated ? 'Open Dashboard' : 'Create Developer Account'}
-                </Button>
-              </Link>
-              <Link to={isAuthenticated ? '/profile' : '/login'}>
-                <Button variant="secondary" size="lg">
-                  {isAuthenticated ? 'View Profile' : 'Sign In'}
-                </Button>
-              </Link>
-            </div>
-
-            {/* Live Environment Connectivity Strip */}
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <div className="flex items-center gap-2.5 rounded-panel border border-border-subtle bg-surface px-3.5 py-2.5">
-                <Server className="h-4 w-4 text-accent-secondary" />
-                <div className="min-w-0">
-                  <p className="text-[11px] text-content-muted">Spring Boot API</p>
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-content-primary">
-                    {isHealthy ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-status-success" />
-                        <span>{health.status} ({health.version})</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="h-3.5 w-3.5 text-status-error" />
-                        <span>{healthLoading ? 'Checking...' : 'Unavailable'}</span>
-                      </>
-                    )}
-                  </p>
-                </div>
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-6 py-16 lg:grid-cols-12 lg:items-center lg:py-24">
+            <div className="space-y-6 lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-1 text-[11px] font-medium text-content-secondary">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent-primary" />
+                <span>CHILL, PILL and CODE</span>
               </div>
 
-              <div className="flex items-center gap-2.5 rounded-panel border border-border-subtle bg-surface px-3.5 py-2.5">
-                <Database className="h-4 w-4 text-accent-primary" />
-                <div className="min-w-0">
-                  <p className="text-[11px] text-content-muted">PostgreSQL + Flyway</p>
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-content-primary">
-                    {health?.database === 'UP' ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-status-success" />
-                        <span>Connected (UP)</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="h-3.5 w-3.5 text-status-error" />
-                        <span>{healthError ? 'Disconnected' : 'Checking...'}</span>
-                      </>
-                    )}
-                  </p>
-                </div>
+              <h1 className="text-3xl font-semibold tracking-tight text-content-primary sm:text-5xl sm:leading-[1.1]">
+                Code together.
+                <br />
+                Build smarter.
+              </h1>
+
+              <p className="max-w-md text-sm leading-relaxed text-content-secondary sm:text-base">
+                An AI-powered collaborative coding workspace for developers, teams and technical
+                interviews.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link to={isAuthenticated ? '/dashboard' : '/register'}>
+                  <Button size="lg" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                    {isAuthenticated ? 'Open workspace' : 'Get started'}
+                  </Button>
+                </Link>
+                <a href="#how-it-works">
+                  <Button variant="secondary" size="lg">
+                    How it works
+                  </Button>
+                </a>
               </div>
             </div>
-          </div>
 
-          {/* Interactive IDE Preview */}
-          <div className="lg:col-span-6">
-            <Card variant="surface" className="overflow-hidden border-border-strong">
-              <div className="flex items-center justify-between border-b border-border-subtle bg-panel px-4 py-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-status-error/70" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-status-warning/70" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-status-success/70" />
-                  <span className="ml-2 font-mono text-xs text-content-secondary">
-                    {CODE_SAMPLES[lang].filename}
+            {/* Authentic Workspace Preview */}
+            <div className="lg:col-span-7">
+              <div className="overflow-hidden rounded-panel border border-border-strong bg-surface shadow-modal">
+                <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-panel px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-border-strong" />
+                    </div>
+                    <span className="ml-1 truncate font-mono text-xs text-content-secondary">
+                      {CODE_SAMPLES[lang].filename}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="hidden items-center gap-1.5 rounded-full border border-status-success/30 bg-status-success/10 px-2 py-0.5 text-[10px] font-medium text-status-success sm:inline-flex">
+                      <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
+                      2 editing live
+                    </span>
+
+                    <div className="flex items-center gap-1 rounded-md border border-border-subtle bg-canvas p-0.5">
+                      {(['java', 'python', 'cpp'] as const).map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setLang(item)}
+                          className={`rounded px-2 py-0.5 font-mono text-[11px] uppercase transition-colors ${
+                            lang === item
+                              ? 'bg-accent-primary text-white'
+                              : 'text-content-muted hover:text-content-primary'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-[155px_1fr]">
+                  <div className="hidden border-r border-border-subtle bg-surface/60 p-3 text-[11px] text-content-secondary md:block">
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-content-muted">
+                      Project Files
+                    </p>
+                    <ul className="space-y-1 font-mono">
+                      <li className="rounded bg-panel px-2 py-1 text-content-primary">
+                        {CODE_SAMPLES[lang].filename}
+                      </li>
+                      <li className="px-2 py-1 text-content-muted">README.md</li>
+                      <li className="px-2 py-1 text-content-muted">tests/edge_cases</li>
+                    </ul>
+                    <div className="mt-6 rounded-md border border-border-subtle bg-canvas p-2.5">
+                      <p className="flex items-center gap-1.5 text-[10px] font-medium text-accent-primary">
+                        <Bot className="h-3 w-3" />
+                        AI Assistant
+                      </p>
+                      <p className="mt-1 text-[11px] leading-snug text-content-secondary">
+                        Hash map lookup reduces time complexity to O(n).
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 overflow-x-auto">
+                    <LandingCodePreview code={CODE_SAMPLES[lang].code} language={lang} />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border-subtle bg-panel px-4 py-2 font-mono text-[11px] text-content-secondary">
+                  <span className="inline-flex items-center gap-2">
+                    <Terminal className="h-3.5 w-3.5 text-status-success" />
+                    <span>{CODE_SAMPLES[lang].output}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] text-content-muted">
+                    <Play className="h-3 w-3" />
+                    Ready
                   </span>
                 </div>
-
-                <div className="flex items-center gap-1">
-                  {(['java', 'python', 'cpp'] as const).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setLang(item)}
-                      className={`rounded px-2 py-0.5 font-mono text-[11px] uppercase transition-colors ${
-                        lang === item
-                          ? 'bg-accent-primary/20 text-accent-primary border border-accent-primary/40'
-                          : 'text-content-muted hover:text-content-primary'
-                      }`}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
               </div>
-
-              <LandingCodePreview
-                code={CODE_SAMPLES[lang].code}
-                language={lang}
-              />
-            </Card>
+            </div>
           </div>
         </section>
 
-        {/* Capabilities Grid */}
-        <section className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-content-primary">Platform Architecture</h2>
-              <p className="text-xs text-content-secondary">
-                Modular Spring Boot services paired with real-time CRDT and WebRTC infrastructure.
-              </p>
-            </div>
-            <div className="hidden items-center gap-3 text-xs text-content-muted sm:flex">
-              <span className="inline-flex items-center gap-1">
-                <Shield className="h-3.5 w-3.5 text-accent-secondary" />
-                Zero client-side secrets
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 text-accent-primary" />
-                Room ACL enforcement
-              </span>
-            </div>
+        {/* Four Core Capabilities */}
+        <section id="features" className="mx-auto max-w-6xl px-6 py-16">
+          <div className="max-w-xl">
+            <p className="text-xs font-medium uppercase tracking-wider text-accent-primary">
+              Capabilities
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-content-primary">
+              Everything required to write, review, and evaluate code together.
+            </h2>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {capabilities.map((cap) => {
+          <div className="mt-10 grid gap-5 sm:grid-cols-2">
+            {CORE_CAPABILITIES.map((cap) => {
               const Icon = cap.icon;
               return (
-                <Card key={cap.title}>
-                  <CardHeader>
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border-strong bg-surface text-accent-primary">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <CardTitle>{cap.title}</CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription className="text-xs leading-relaxed">
-                      {cap.desc}
-                    </CardDescription>
-                  </CardContent>
-                </Card>
+                <div
+                  key={cap.title}
+                  className="rounded-panel border border-border-subtle bg-surface p-6 transition-colors hover:border-border-strong"
+                >
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-panel text-accent-primary">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold text-content-primary">{cap.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-content-secondary sm:text-sm">
+                    {cap.description}
+                  </p>
+                </div>
               );
             })}
           </div>
         </section>
+
+        {/* How it works */}
+        <section id="how-it-works" className="border-t border-border-subtle bg-surface/50">
+          <div className="mx-auto max-w-6xl px-6 py-16">
+            <div className="max-w-xl">
+              <p className="text-xs font-medium uppercase tracking-wider text-accent-primary">
+                Workflow
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-content-primary">
+                From first line to final review in minutes.
+              </h2>
+            </div>
+
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {WORKFLOW_STEPS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.step}
+                    className="rounded-panel border border-border-subtle bg-surface p-6"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-semibold text-accent-primary">
+                        {item.step}
+                      </span>
+                      <Icon className="h-4 w-4 text-content-muted" />
+                    </div>
+                    <h3 className="mt-4 text-sm font-semibold text-content-primary">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-content-secondary">
+                      {item.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-border-subtle bg-surface px-6 py-4 text-center text-xs text-content-muted">
-        <span className="font-semibold text-content-secondary">ASTROCODE</span> — &quot;CHILL, PILL and CODE&quot;
+      <footer className="border-t border-border-subtle bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-6 py-6 sm:flex-row sm:items-center">
+          <BrandLogo size="sm" showTagline />
+          <div className="flex flex-wrap items-center gap-5 text-xs text-content-secondary">
+            <a href="#features" className="hover:text-content-primary">
+              Features
+            </a>
+            <a href="#how-it-works" className="hover:text-content-primary">
+              How it works
+            </a>
+            <button
+              type="button"
+              onClick={() => setFooterModal('docs')}
+              className="hover:text-content-primary"
+            >
+              Documentation
+            </button>
+            <button
+              type="button"
+              onClick={() => setFooterModal('support')}
+              className="hover:text-content-primary"
+            >
+              Support
+            </button>
+            <button
+              type="button"
+              onClick={() => setFooterModal('privacy')}
+              className="hover:text-content-primary"
+            >
+              Privacy
+            </button>
+          </div>
+        </div>
       </footer>
+
+      <Modal
+        open={footerModal !== null}
+        onClose={() => setFooterModal(null)}
+        title={
+          footerModal === 'docs'
+            ? 'ASTROCODE Documentation'
+            : footerModal === 'support'
+              ? 'Workspace Support'
+              : 'Privacy & Access Controls'
+        }
+      >
+        {footerModal === 'docs' && (
+          <div className="space-y-2.5 text-xs leading-relaxed text-content-secondary">
+            <p>
+              Sign in to access your Dashboard, create or import projects from GitHub, start live
+              coding rooms, or schedule technical interview sessions.
+            </p>
+            <p className="font-mono text-content-primary">
+              Keyboard shortcuts in editor: Ctrl+S (Save), Ctrl+F (Find), Shift+Alt+F (Format),
+              Ctrl+B (Explorer), Ctrl+` (Bottom panel).
+            </p>
+          </div>
+        )}
+        {footerModal === 'support' && (
+          <div className="space-y-2 text-xs leading-relaxed text-content-secondary">
+            <p>
+              Need help with repository permissions, invitation links, or interview sessions? Check
+              your account settings or sign in to manage active rooms and GitHub connections.
+            </p>
+          </div>
+        )}
+        {footerModal === 'privacy' && (
+          <div className="space-y-2 text-xs leading-relaxed text-content-secondary">
+            <p>
+              Project access, coding rooms, private interviewer notes, and hidden assessment test
+              cases are strictly enforced per authenticated user role. Session credentials never
+              expose private integration tokens to the browser.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -125,7 +125,7 @@ export function IdeTopToolbar({
               <WifiOff className="h-3 w-3" />
             )}
             {connectionStatus === 'connected' && crdtSynced
-              ? `Live CRDT${remoteCount > 0 ? ` (${remoteCount + 1} active)` : ''}`
+              ? `Live Sync${remoteCount > 0 ? ` (${remoteCount + 1} active)` : ''}`
               : connectionStatus === 'connecting'
                 ? 'Syncing...'
                 : 'Offline'}

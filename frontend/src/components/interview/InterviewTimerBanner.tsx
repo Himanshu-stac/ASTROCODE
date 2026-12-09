@@ -35,11 +35,11 @@ export function InterviewTimerBanner({
   const badgeClass =
     timerStatus === 'RUNNING'
       ? lowTime
-        ? 'border-rose-500/50 bg-rose-950/50 text-rose-200'
-        : 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
+        ? 'border-status-error/50 bg-status-error/15 text-status-error'
+        : 'border-status-success/40 bg-status-success/15 text-status-success'
       : timerStatus === 'PAUSED'
-        ? 'border-amber-500/40 bg-amber-950/40 text-amber-200'
-        : 'border-slate-700 bg-slate-900 text-slate-200';
+        ? 'border-status-warning/40 bg-status-warning/15 text-status-warning'
+        : 'border-border-subtle bg-panel text-content-primary';
 
   return (
     <div className="flex items-center gap-2">
@@ -62,7 +62,7 @@ export function InterviewTimerBanner({
               onClick={() => onTimerAction('START')}
               disabled={busy}
               title="Start Timer"
-              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded bg-status-success px-2 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Play className="h-3 w-3" />
               Start
@@ -73,7 +73,7 @@ export function InterviewTimerBanner({
               onClick={() => onTimerAction('PAUSE')}
               disabled={busy}
               title="Pause Timer"
-              className="inline-flex items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded bg-status-warning px-2 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Pause className="h-3 w-3" />
               Pause
@@ -84,7 +84,7 @@ export function InterviewTimerBanner({
             onClick={() => onTimerAction('ADD_TIME', 5)}
             disabled={busy}
             title="Add 5 minutes"
-            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-border-subtle bg-panel px-2 py-1 text-[11px] text-content-primary hover:bg-surface disabled:opacity-50"
           >
             <PlusCircle className="h-3 w-3" />
             +5m
@@ -94,7 +94,7 @@ export function InterviewTimerBanner({
             onClick={() => onTimerAction('RESET')}
             disabled={busy}
             title="Reset Timer"
-            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-border-subtle bg-panel px-2 py-1 text-[11px] text-content-secondary hover:bg-surface disabled:opacity-50"
           >
             <RotateCcw className="h-3 w-3" />
             Reset

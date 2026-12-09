@@ -156,13 +156,13 @@ export function InterviewEvaluationPanel({
   };
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-slate-950/70 p-3.5 text-xs">
-      <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
-        <div className="flex items-center gap-1.5 font-semibold text-indigo-200">
-          <Award className="h-4 w-4 text-indigo-400" />
+    <div className="flex h-full flex-col overflow-y-auto bg-surface p-3.5 text-xs">
+      <div className="mb-3 flex items-center justify-between border-b border-border-subtle pb-2">
+        <div className="flex items-center gap-1.5 font-semibold text-accent-primary">
+          <Award className="h-4 w-4 text-accent-primary" />
           Rubric Evaluation
         </div>
-        <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-300">
+        <span className="inline-flex items-center gap-1 rounded border border-status-warning/30 bg-status-warning/10 px-1.5 py-0.5 text-[10px] text-status-warning">
           <Lock className="h-2.5 w-2.5" /> Private
         </span>
       </div>
@@ -174,10 +174,10 @@ export function InterviewEvaluationPanel({
             return (
               <div key={field.key} className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
-                  <label htmlFor={`rubric-${field.key}`} className="text-slate-300">
+                  <label htmlFor={`rubric-${field.key}`} className="text-content-secondary">
                     {field.label}
                   </label>
-                  <span className="font-mono font-semibold text-indigo-300">{val}/10</span>
+                  <span className="font-mono font-semibold text-accent-primary">{val}/10</span>
                 </div>
                 <input
                   id={`rubric-${field.key}`}
@@ -188,7 +188,7 @@ export function InterviewEvaluationPanel({
                   onChange={(e) =>
                     setScores((prev) => ({ ...prev, [field.key]: Number(e.target.value) }))
                   }
-                  className="h-1.5 w-full cursor-pointer accent-indigo-500"
+                  className="h-1.5 w-full cursor-pointer accent-accent-primary"
                 />
               </div>
             );
@@ -197,14 +197,14 @@ export function InterviewEvaluationPanel({
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="eval-rec" className="mb-1 block text-[11px] font-medium text-slate-400">
+            <label htmlFor="eval-rec" className="mb-1 block text-[11px] font-medium text-content-muted">
               Recommendation
             </label>
             <select
               id="eval-rec"
               value={rec}
               onChange={(e) => setRec(e.target.value as InterviewRecommendation)}
-              className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100"
+              className="w-full rounded border border-border-subtle bg-canvas px-2 py-1.5 text-content-primary"
             >
               <option value="STRONG_HIRE">Strong Hire</option>
               <option value="HIRE">Hire</option>
@@ -214,7 +214,7 @@ export function InterviewEvaluationPanel({
             </select>
           </div>
           <div>
-            <label htmlFor="eval-score" className="mb-1 block text-[11px] font-medium text-slate-400">
+            <label htmlFor="eval-score" className="mb-1 block text-[11px] font-medium text-content-muted">
               Overall (1-10)
             </label>
             <input
@@ -224,13 +224,13 @@ export function InterviewEvaluationPanel({
               max={10}
               value={manualScore}
               onChange={(e) => setManualScore(Number(e.target.value) || 7)}
-              className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 text-slate-100"
+              className="w-full rounded border border-border-subtle bg-canvas px-2 py-1.5 text-content-primary"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="eval-feedback" className="mb-1 block text-[11px] font-medium text-slate-400">
+          <label htmlFor="eval-feedback" className="mb-1 block text-[11px] font-medium text-content-muted">
             Final Evaluation Feedback
           </label>
           <textarea
@@ -239,35 +239,35 @@ export function InterviewEvaluationPanel({
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="Summary of strengths, edge cases, and hiring rationale..."
-            className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary focus:border-accent-primary focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-accent-primary px-3 py-1.5 font-medium text-white hover:bg-accent-primaryHover disabled:opacity-50"
         >
           {savedNotice ? <Check className="h-3.5 w-3.5" /> : <Award className="h-3.5 w-3.5" />}
           {saving ? 'Saving Evaluation...' : savedNotice ? 'Evaluation Saved' : 'Save Evaluation'}
         </button>
       </form>
 
-      <div className="mt-4 space-y-2.5 border-t border-slate-800 pt-3">
+      <div className="mt-4 space-y-2.5 border-t border-border-subtle pt-3">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 font-semibold text-cyan-300">
+          <span className="flex items-center gap-1.5 font-semibold text-accent-secondary">
             <Bot className="h-3.5 w-3.5" />
             AI Advisory Evaluator
           </span>
-          <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] text-cyan-200">
+          <span className="rounded border border-accent-secondary/30 bg-accent-secondary/10 px-1.5 py-0.5 text-[10px] text-accent-secondary">
             Advisory Only
           </span>
         </div>
-        <p className="text-[11px] text-slate-400">
-          Uses ASTROCODE Gemini AI (`gemini-3.5-flash-lite`) to review current code. Final hiring decisions belong solely to the interviewer.
+        <p className="text-[11px] text-content-muted">
+          Advisory evaluation assistant to review the active solution. Final hiring decisions remain solely with the interviewer.
         </p>
 
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-300">
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-content-secondary">
           <input
             type="checkbox"
             checked={saveAiAsNote}
@@ -283,33 +283,33 @@ export function InterviewEvaluationPanel({
               type="button"
               disabled={aiLoading}
               onClick={() => void handleRunAi(act.id)}
-              className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 hover:border-cyan-500/50 hover:text-cyan-200 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-panel px-2 py-1 text-[11px] text-content-primary hover:border-accent-secondary/50 hover:text-accent-secondary disabled:opacity-50"
             >
-              <Sparkles className="h-3 w-3 text-cyan-400" />
+              <Sparkles className="h-3 w-3 text-accent-secondary" />
               {act.label}
             </button>
           ))}
         </div>
 
         {aiLoading && (
-          <div className="rounded border border-cyan-500/30 bg-cyan-950/30 p-2 text-[11px] text-cyan-200">
+          <div className="rounded border border-accent-secondary/30 bg-accent-secondary/10 p-2 text-[11px] text-accent-secondary">
             Generating advisory analysis...
           </div>
         )}
 
         {aiError && (
-          <div role="alert" className="rounded border border-rose-500/40 bg-rose-950/40 p-2 text-[11px] text-rose-200">
+          <div role="alert" className="rounded border border-status-error/40 bg-status-error/10 p-2 text-[11px] text-status-error">
             {aiError}
           </div>
         )}
 
         {aiResult && (
-          <div className="space-y-1.5 rounded-lg border border-cyan-500/30 bg-slate-900 p-2.5">
-            <div className="flex items-center justify-between text-[10px] text-cyan-300">
-              <span>{aiResult.action} &bull; {aiResult.model}</span>
+          <div className="space-y-1.5 rounded-lg border border-accent-secondary/30 bg-panel p-2.5">
+            <div className="flex items-center justify-between text-[10px] text-accent-secondary">
+              <span>{aiResult.action.replace(/_/g, ' ')}</span>
               <span>{aiResult.savedNoteId ? 'Saved to Notes' : 'Session View'}</span>
             </div>
-            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-slate-200">
+            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-content-primary">
               {aiResult.content}
             </div>
           </div>

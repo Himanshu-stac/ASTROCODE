@@ -78,14 +78,14 @@ export const LandingCodePreview = memo(function LandingCodePreview({
 
   return (
     <div
-      className="h-72 overflow-auto bg-[#1E1E1E] py-3 font-mono text-[13px] leading-[1.45] text-[#D4D4D4]"
+      className="h-72 overflow-auto bg-[#1E1E1E] py-3 font-mono text-[12px] leading-[1.5] text-[#D4D4D4]"
       aria-label={`${language} code preview`}
     >
       <table className="w-full border-collapse">
         <tbody>
           {lines.map((line, idx) => (
             <tr key={idx}>
-              <td className="w-10 select-none pr-3 text-right text-[12px] text-[#858585]">
+              <td className="w-8 select-none pr-2.5 text-right text-[11px] text-[#858585]">
                 {idx + 1}
               </td>
               <td className="whitespace-pre pr-4">

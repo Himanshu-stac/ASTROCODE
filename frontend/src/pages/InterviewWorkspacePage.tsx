@@ -75,6 +75,7 @@ import {
 } from '../lib/api';
 import type { RtcSignalMessage } from '../lib/rtc/RtcTransport';
 import { getInterviewWebSocketUrl } from '../lib/collaboration';
+import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
 import type {
@@ -110,6 +111,7 @@ type BottomTab = 'output' | 'tests';
 
 export function InterviewWorkspacePage() {
   const { interviewId } = useParams<{ interviewId: string }>();
+  const { editorTheme } = useAppStore();
   const { user, accessToken } = useAuthStore();
   const {
     files,
@@ -796,11 +798,11 @@ export function InterviewWorkspacePage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-content-primary">
       {/* Interview Header */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 py-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-content-secondary hover:bg-panel hover:text-content-primary"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs text-content-secondary hover:bg-panel hover:text-content-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Dashboard
@@ -809,31 +811,31 @@ export function InterviewWorkspacePage() {
           <span className="truncate text-xs font-semibold text-content-primary">
             {session.title}
           </span>
-          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+          <span className="shrink-0 whitespace-nowrap rounded border border-border-subtle bg-panel px-1.5 py-0.5 font-mono text-[10px] text-content-secondary">
             {session.roomCode}
           </span>
           <span
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
               isInterviewer
-                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300'
-                : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                ? 'border-accent-primary/40 bg-accent-primary/15 text-accent-primary'
+                : 'border-accent-secondary/40 bg-accent-secondary/15 text-accent-secondary'
             }`}
           >
             {session.currentUserRole}
           </span>
           <span
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
               session.status === 'ACTIVE'
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                ? 'border-status-success/40 bg-status-success/15 text-status-success'
                 : session.status === 'PAUSED' || session.status === 'SCHEDULED'
-                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
-                  : 'border-slate-700 bg-slate-800 text-slate-300'
+                  ? 'border-status-warning/40 bg-status-warning/15 text-status-warning'
+                  : 'border-border-subtle bg-panel text-content-secondary'
             }`}
           >
             {session.status}
           </span>
           {wsReconnecting && (
-            <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-200">
+            <span className="shrink-0 whitespace-nowrap rounded border border-status-warning/40 bg-status-warning/15 px-1.5 py-0.5 text-[10px] text-status-warning">
               Reconnecting WS...
             </span>
           )}
@@ -849,7 +851,7 @@ export function InterviewWorkspacePage() {
           onTimerAction={(action, mins) => void handleTimerAction(action, mins)}
         />
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -858,10 +860,10 @@ export function InterviewWorkspacePage() {
               }
               setShowCallStage((v) => !v);
             }}
-            className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2.5 py-1 text-[11px] font-medium ${
               rtcCall.inCall
-                ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
-                : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                ? 'border-status-success/50 bg-status-success/15 text-status-success'
+                : 'border-border-subtle bg-panel text-content-primary hover:bg-surface'
             }`}
           >
             <Video className="h-3.5 w-3.5" />
@@ -875,7 +877,7 @@ export function InterviewWorkspacePage() {
                   type="button"
                   disabled={lifecycleBusy}
                   onClick={() => void handleLifecycleAction('START')}
-                  className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-status-success px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
                 >
                   <PlayCircle className="h-3.5 w-3.5" /> Start Session
                 </button>
@@ -885,7 +887,7 @@ export function InterviewWorkspacePage() {
                   type="button"
                   disabled={lifecycleBusy}
                   onClick={() => void handleLifecycleAction('PAUSE')}
-                  className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-status-warning/40 bg-status-warning/15 px-2.5 py-1 text-[11px] font-medium text-status-warning hover:bg-status-warning/25 disabled:opacity-50"
                 >
                   <PauseCircle className="h-3.5 w-3.5" /> Pause
                 </button>
@@ -895,7 +897,7 @@ export function InterviewWorkspacePage() {
                   type="button"
                   disabled={lifecycleBusy}
                   onClick={() => void handleLifecycleAction('RESUME')}
-                  className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-status-success px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
                 >
                   <PlayCircle className="h-3.5 w-3.5" /> Resume
                 </button>
@@ -905,7 +907,7 @@ export function InterviewWorkspacePage() {
                 type="button"
                 onClick={() => setShowManageDrawer((v) => !v)}
                 aria-label="Interview Settings and Invitations"
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-700"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border-subtle bg-panel px-2 py-1 text-[11px] text-content-primary hover:bg-surface"
               >
                 <Settings className="h-3.5 w-3.5" />
               </button>
@@ -913,9 +915,9 @@ export function InterviewWorkspacePage() {
               <button
                 type="button"
                 onClick={() => void handleCopyInviteLink()}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border-subtle bg-panel px-2.5 py-1 text-[11px] font-medium text-content-primary hover:bg-surface"
               >
-                {copiedInvite ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedInvite ? <Check className="h-3.5 w-3.5 text-status-success" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedInvite ? 'Copied Link' : 'Invite Candidate'}
               </button>
             </>
@@ -926,7 +928,7 @@ export function InterviewWorkspacePage() {
               type="button"
               onClick={() => void handleSubmitSolution()}
               disabled={submitting || !solutionFile || !canEditCode}
-              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-status-success px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               {submitting ? 'Submitting...' : 'Submit Solution'}
@@ -936,7 +938,7 @@ export function InterviewWorkspacePage() {
           <button
             type="button"
             onClick={() => void handleOpenSummary()}
-            className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-border-subtle bg-panel px-2.5 py-1 text-[11px] font-medium text-content-primary hover:bg-surface"
           >
             <ClipboardList className="h-3.5 w-3.5" />
             Summary
@@ -946,7 +948,7 @@ export function InterviewWorkspacePage() {
             <button
               type="button"
               onClick={() => setShowEndModal(true)}
-              className="inline-flex items-center gap-1 rounded bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-rose-500"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-status-error px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
             >
               <Flag className="h-3.5 w-3.5" />
               End Interview
@@ -959,8 +961,8 @@ export function InterviewWorkspacePage() {
         <div
           className={`flex items-center justify-between border-b px-4 py-1.5 text-xs ${
             actionError
-              ? 'border-rose-500/30 bg-rose-950/40 text-rose-200'
-              : 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200'
+              ? 'border-status-error/30 bg-status-error/10 text-status-error'
+              : 'border-status-success/30 bg-status-success/10 text-status-success'
           }`}
         >
           <span>{actionError ?? statusBanner}</span>
@@ -978,10 +980,10 @@ export function InterviewWorkspacePage() {
       )}
 
       {showManageDrawer && isInterviewer && !isCompleted && (
-        <div className="border-b border-slate-800 bg-slate-900/95 px-4 py-3 text-xs">
+        <div className="border-b border-border-subtle bg-surface px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4">
-              <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+              <label className="flex cursor-pointer items-center gap-2 text-content-primary">
                 <input
                   type="checkbox"
                   checked={Boolean(session.allowCandidateAi)}
@@ -1008,7 +1010,7 @@ export function InterviewWorkspacePage() {
                   type="button"
                   disabled={lifecycleBusy}
                   onClick={() => void handleLifecycleAction('CANCEL')}
-                  className="rounded border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/20"
+                  className="rounded border border-status-error/40 bg-status-error/10 px-2.5 py-1 text-[11px] text-status-error hover:bg-status-error/20"
                 >
                   Cancel Interview
                 </button>
@@ -1016,13 +1018,13 @@ export function InterviewWorkspacePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-slate-400">
+              <span className="text-content-muted">
                 Active Invitations ({session.invitations.filter((i) => !i.revoked).length}):
               </span>
               {session.invitations.slice(0, 3).map((inv) => (
                 <span
                   key={inv.id}
-                  className="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300"
+                  className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] text-content-secondary"
                 >
                   {inv.invitedEmail || 'Open Invite'}
                   {!inv.revoked ? (
@@ -1044,12 +1046,12 @@ export function InterviewWorkspacePage() {
                           )
                           .catch((err) => setActionError(extractApiError(err).message));
                       }}
-                      className="text-rose-300 underline"
+                      className="text-status-error underline"
                     >
                       Revoke
                     </button>
                   ) : (
-                    <span className="text-slate-500">(revoked)</span>
+                    <span className="text-content-muted">(revoked)</span>
                   )}
                 </span>
               ))}
@@ -1059,10 +1061,10 @@ export function InterviewWorkspacePage() {
       )}
 
       {showCallStage && (
-        <div className="h-64 shrink-0 border-b border-slate-800 bg-slate-950">
+        <div className="h-64 shrink-0 border-b border-border-subtle bg-canvas">
           <Suspense
             fallback={
-              <div className="flex h-full items-center justify-center text-xs text-slate-400">
+              <div className="flex h-full items-center justify-center text-xs text-content-secondary">
                 Loading video call stage...
               </div>
             }
@@ -1142,21 +1144,21 @@ export function InterviewWorkspacePage() {
 
         {/* Center: Shared Editor + Language Switcher + Code Execution / Assessment Dock */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/70 px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-between border-b border-border-subtle bg-surface px-3 py-1.5 text-xs">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-slate-200">
+              <span className="font-mono text-content-primary">
                 {solutionFile?.name ?? 'Solution'}
               </span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                CRDT: {crdtStatus}
+              <span className="rounded bg-panel px-1.5 py-0.5 text-[10px] text-content-secondary">
+                Sync: {crdtStatus}
               </span>
               {isCandidateLocked && (
-                <span className="rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-200">
+                <span className="rounded border border-status-warning/40 bg-status-warning/15 px-1.5 py-0.5 text-[10px] text-status-warning">
                   Read-only ({session.status})
                 </span>
               )}
               {collaborators.length > 0 && (
-                <span className="text-[11px] text-cyan-300">
+                <span className="text-[11px] text-accent-secondary">
                   {collaborators.length} remote cursor{collaborators.length === 1 ? '' : 's'}
                 </span>
               )}
@@ -1172,7 +1174,7 @@ export function InterviewWorkspacePage() {
                     void updateFileLanguage(solutionFile.id, e.target.value);
                   }
                 }}
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
+                className="rounded border border-border-subtle bg-canvas px-2 py-1 text-xs text-content-primary"
               >
                 {availableLanguages.map((lang) => (
                   <option key={lang.key} value={lang.key}>
@@ -1185,7 +1187,7 @@ export function InterviewWorkspacePage() {
                 type="button"
                 onClick={() => void handleSaveCode()}
                 disabled={!canEditCode || !solutionFile}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded border border-border-subtle bg-panel px-2.5 py-1 text-xs text-content-primary hover:bg-surface disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 Save
@@ -1195,7 +1197,7 @@ export function InterviewWorkspacePage() {
                 type="button"
                 onClick={() => void runCode()}
                 disabled={executing || !solutionFile || isCandidateLocked}
-                className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded bg-accent-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-primaryHover disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
                 {executing ? 'Running...' : 'Run Code'}
@@ -1212,7 +1214,7 @@ export function InterviewWorkspacePage() {
                 initialContent={solutionFile.content}
                 language={activeLanguage}
                 value={activeContent}
-                theme="vs-dark"
+                theme={editorTheme}
                 fontSize={14}
                 minimapEnabled={false}
                 readOnly={!canEditCode}
@@ -1235,23 +1237,23 @@ export function InterviewWorkspacePage() {
                 onSaveShortcut={() => void handleSaveCode()}
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-xs text-slate-400">
+              <div className="flex h-full items-center justify-center text-xs text-content-secondary">
                 Initializing shared interview workspace file...
               </div>
             )}
           </div>
 
           {/* Bottom Dock: Execution Output & Test Cases */}
-          <div className="flex h-52 shrink-0 flex-col border-t border-slate-800 bg-slate-950/90">
-            <div className="flex items-center justify-between border-b border-slate-800 px-3 py-1 text-xs">
+          <div className="flex h-52 shrink-0 flex-col border-t border-border-subtle bg-surface">
+            <div className="flex items-center justify-between border-b border-border-subtle px-3 py-1 text-xs">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setBottomTab('output')}
                   className={`inline-flex items-center gap-1.5 rounded px-2 py-1 font-semibold ${
                     bottomTab === 'output'
-                      ? 'bg-slate-800 text-indigo-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-panel text-accent-primary'
+                      : 'text-content-muted hover:text-content-primary'
                   }`}
                 >
                   <Terminal className="h-3.5 w-3.5" />
@@ -1262,8 +1264,8 @@ export function InterviewWorkspacePage() {
                   onClick={() => setBottomTab('tests')}
                   className={`inline-flex items-center gap-1.5 rounded px-2 py-1 font-semibold ${
                     bottomTab === 'tests'
-                      ? 'bg-slate-800 text-cyan-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-panel text-accent-secondary'
+                      : 'text-content-muted hover:text-content-primary'
                   }`}
                 >
                   <FlaskConical className="h-3.5 w-3.5" />
@@ -1271,7 +1273,7 @@ export function InterviewWorkspacePage() {
                 </button>
               </div>
               {executionResult && bottomTab === 'output' && (
-                <span className="text-[11px] text-slate-300">
+                <span className="text-[11px] text-content-secondary">
                   {executionResult.status}
                   {executionResult.executionTime ? ` • ${executionResult.executionTime}s` : ''}
                   {executionResult.memoryUsageKb !== null
@@ -1283,39 +1285,39 @@ export function InterviewWorkspacePage() {
 
             {bottomTab === 'output' ? (
               <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 md:grid-cols-3">
-                <div className="flex flex-col border-b border-slate-800 p-2 md:border-b-0 md:border-r">
-                  <label className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
+                <div className="flex flex-col border-b border-border-subtle p-2 md:border-b-0 md:border-r">
+                  <label className="mb-1 text-[10px] font-semibold uppercase text-content-muted">
                     Custom Stdin
                   </label>
                   <textarea
                     value={stdin}
                     onChange={(e) => setStdin(e.target.value)}
                     placeholder="Optional test input..."
-                    className="flex-1 resize-none rounded border border-slate-800 bg-slate-900 p-1.5 font-mono text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                    className="flex-1 resize-none rounded border border-border-subtle bg-canvas p-1.5 font-mono text-xs text-content-primary focus:border-accent-primary focus:outline-none"
                   />
                 </div>
 
                 <div className="overflow-auto p-2 font-mono text-xs md:col-span-2">
-                  {executionError && <p className="text-rose-400">{executionError}</p>}
+                  {executionError && <p className="text-status-error">{executionError}</p>}
                   {!executionError && !executionResult && (
-                    <p className="text-slate-500">
+                    <p className="text-content-muted">
                       Click &ldquo;Run Code&rdquo; to compile and execute the active solution.
                     </p>
                   )}
                   {executionResult && (
                     <div className="space-y-1.5">
                       {executionResult.compileOutput && (
-                        <pre className="whitespace-pre-wrap text-amber-300">
+                        <pre className="whitespace-pre-wrap text-status-warning">
                           {executionResult.compileOutput}
                         </pre>
                       )}
                       {executionResult.stderr && (
-                        <pre className="whitespace-pre-wrap text-rose-300">
+                        <pre className="whitespace-pre-wrap text-status-error">
                           {executionResult.stderr}
                         </pre>
                       )}
                       {executionResult.stdout && (
-                        <pre className="whitespace-pre-wrap text-emerald-300">
+                        <pre className="whitespace-pre-wrap text-status-success">
                           {executionResult.stdout}
                         </pre>
                       )}
@@ -1356,8 +1358,8 @@ export function InterviewWorkspacePage() {
         </div>
 
         {/* Right Column: Notes, Rubric Evaluation, Submissions, Chat, AI Help */}
-        <aside className="flex w-72 shrink-0 flex-col overflow-hidden border-l border-slate-800 bg-surface lg:w-80">
-          <div className="flex flex-wrap border-b border-slate-800 bg-canvas p-1 text-[11px]">
+        <aside className="flex w-72 shrink-0 flex-col overflow-hidden border-l border-border-subtle bg-surface lg:w-80">
+          <div className="flex flex-wrap border-b border-border-subtle bg-canvas p-1 text-[11px]">
             {isInterviewer && (
               <>
                 <button
@@ -1365,8 +1367,8 @@ export function InterviewWorkspacePage() {
                   onClick={() => setRightTab('notes')}
                   className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1.5 font-medium ${
                     rightTab === 'notes'
-                      ? 'bg-panel text-amber-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-panel text-status-warning'
+                      : 'text-content-muted hover:text-content-primary'
                   }`}
                 >
                   <Lock className="h-3 w-3" />
@@ -1377,8 +1379,8 @@ export function InterviewWorkspacePage() {
                   onClick={() => setRightTab('evaluation')}
                   className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1.5 font-medium ${
                     rightTab === 'evaluation'
-                      ? 'bg-panel text-indigo-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-panel text-accent-primary'
+                      : 'text-content-muted hover:text-content-primary'
                   }`}
                 >
                   <Award className="h-3 w-3" />
@@ -1391,8 +1393,8 @@ export function InterviewWorkspacePage() {
               onClick={() => setRightTab('submissions')}
               className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1.5 font-medium ${
                 rightTab === 'submissions'
-                  ? 'bg-panel text-emerald-300'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-panel text-status-success'
+                  : 'text-content-muted hover:text-content-primary'
               }`}
             >
               <CheckCircle2 className="h-3 w-3" />
@@ -1403,8 +1405,8 @@ export function InterviewWorkspacePage() {
               onClick={() => setRightTab('chat')}
               className={`flex items-center justify-center gap-1 rounded px-2 py-1.5 font-medium ${
                 rightTab === 'chat'
-                  ? 'bg-panel text-cyan-300'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-panel text-accent-secondary'
+                  : 'text-content-muted hover:text-content-primary'
               }`}
             >
               <MessageSquare className="h-3 w-3" />
@@ -1416,8 +1418,8 @@ export function InterviewWorkspacePage() {
                 onClick={() => setRightTab('ai')}
                 className={`flex items-center justify-center gap-1 rounded px-2 py-1.5 font-medium ${
                   rightTab === 'ai'
-                    ? 'bg-panel text-cyan-300'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-panel text-accent-secondary'
+                    : 'text-content-muted hover:text-content-primary'
                 }`}
               >
                 <Bot className="h-3 w-3" />
@@ -1483,35 +1485,35 @@ export function InterviewWorkspacePage() {
           {rightTab === 'submissions' && (
             <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
               {session.submissions.length === 0 ? (
-                <div className="rounded border border-dashed border-slate-800 p-4 text-center text-slate-500">
+                <div className="rounded border border-dashed border-border-subtle p-4 text-center text-content-muted">
                   No solutions submitted yet.
                 </div>
               ) : (
                 session.submissions.map((sub, idx) => (
                   <div
                     key={sub.id}
-                    className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5"
+                    className="rounded-lg border border-border-subtle bg-panel p-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-emerald-300">
+                      <span className="font-semibold text-status-success">
                         #{session.submissions.length - idx} &bull; {sub.language}
                       </span>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-content-muted">
                         Elapsed {formatCountdown(sub.elapsedSeconds)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-300">
+                    <p className="mt-1 text-[11px] text-content-secondary">
                       @{sub.submittedByUsername} &bull; {sub.fileName}
                     </p>
                     {sub.executionStatus && (
-                      <p className="mt-0.5 text-[11px] text-indigo-300">
+                      <p className="mt-0.5 text-[11px] text-accent-primary">
                         {sub.executionStatus}
                         {sub.totalTests
                           ? ` (${sub.passedTests ?? 0}/${sub.totalTests} passed)`
                           : ''}
                       </p>
                     )}
-                    <pre className="mt-2 max-h-32 overflow-auto rounded border border-slate-800 bg-slate-950 p-1.5 font-mono text-[11px] text-slate-200">
+                    <pre className="mt-2 max-h-32 overflow-auto rounded border border-border-subtle bg-canvas p-1.5 font-mono text-[11px] text-content-primary">
                       {sub.sourceCode}
                     </pre>
                   </div>
@@ -1524,39 +1526,39 @@ export function InterviewWorkspacePage() {
             <div className="flex flex-1 flex-col overflow-hidden text-xs">
               <div className="flex-1 space-y-2 overflow-y-auto p-3">
                 {chatMessages.length === 0 ? (
-                  <p className="text-center text-slate-500">No interview messages yet.</p>
+                  <p className="text-center text-content-muted">No interview messages yet.</p>
                 ) : (
                   chatMessages.map((msg) => (
                     <div
                       key={msg.id}
-                      className="rounded border border-slate-800 bg-slate-900/70 p-2"
+                      className="rounded border border-border-subtle bg-panel p-2"
                     >
-                      <div className="flex items-center justify-between text-[10px] text-slate-400">
-                        <span className="font-semibold text-slate-200">
+                      <div className="flex items-center justify-between text-[10px] text-content-muted">
+                        <span className="font-semibold text-content-primary">
                           {msg.senderName} (@{msg.senderUsername})
                         </span>
                         <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-slate-200">{msg.content}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-content-primary">{msg.content}</p>
                     </div>
                   ))
                 )}
               </div>
               <form
                 onSubmit={handleSendChat}
-                className="flex gap-1.5 border-t border-slate-800 p-2"
+                className="flex gap-1.5 border-t border-border-subtle p-2"
               >
                 <input
                   type="text"
                   value={chatDraft}
                   onChange={(e) => setChatDraft(e.target.value)}
                   placeholder="Message interview room..."
-                  className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 focus:border-cyan-500 focus:outline-none"
+                  className="flex-1 rounded border border-border-subtle bg-canvas px-2 py-1 text-content-primary focus:border-accent-primary focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sendingChat || !chatDraft.trim()}
-                  className="rounded bg-cyan-600 px-2.5 py-1 font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
+                  className="rounded bg-accent-primary px-2.5 py-1 font-medium text-white hover:bg-accent-primaryHover disabled:opacity-50"
                 >
                   Send
                 </button>
@@ -1567,19 +1569,19 @@ export function InterviewWorkspacePage() {
           {!isInterviewer && rightTab === 'ai' && (
             <div className="flex flex-1 flex-col space-y-3 overflow-y-auto p-3 text-xs">
               {!session.allowCandidateAi ? (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-amber-200">
+                <div className="rounded-lg border border-status-warning/30 bg-status-warning/10 p-3 text-status-warning">
                   <div className="flex items-center gap-1.5 font-semibold">
                     <ShieldOff className="h-4 w-4" />
                     AI Assistant Restricted
                   </div>
-                  <p className="mt-1 text-[11px] text-amber-200/80">
+                  <p className="mt-1 text-[11px] opacity-90">
                     The interviewer has disabled candidate AI assistance for this assessment.
                   </p>
                 </div>
               ) : (
                 <>
                   <form onSubmit={handleCandidateAiAsk} className="space-y-2">
-                    <label className="block font-medium text-slate-300">
+                    <label className="block font-medium text-content-secondary">
                       Ask ASTROCODE AI (Permitted by Interviewer)
                     </label>
                     <textarea
@@ -1587,23 +1589,23 @@ export function InterviewWorkspacePage() {
                       value={candidateAiPrompt}
                       onChange={(e) => setCandidateAiPrompt(e.target.value)}
                       placeholder="Ask for a hint or syntax clarification..."
-                      className="w-full rounded border border-slate-700 bg-slate-950 p-2 text-slate-100"
+                      className="w-full rounded border border-border-subtle bg-canvas p-2 text-content-primary focus:border-accent-primary focus:outline-none"
                     />
                     <button
                       type="submit"
                       disabled={candidateAiBusy || !candidateAiPrompt.trim()}
-                      className="w-full rounded bg-cyan-600 py-1.5 font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
+                      className="w-full rounded bg-accent-primary py-1.5 font-medium text-white hover:bg-accent-primaryHover disabled:opacity-50"
                     >
                       {candidateAiBusy ? 'Thinking...' : 'Ask AI Assistant'}
                     </button>
                   </form>
                   {candidateAiError && (
-                    <div className="rounded border border-rose-500/40 bg-rose-950/40 p-2 text-rose-200">
+                    <div className="rounded border border-status-error/40 bg-status-error/10 p-2 text-status-error">
                       {candidateAiError}
                     </div>
                   )}
                   {candidateAiReply && (
-                    <div className="whitespace-pre-wrap rounded border border-slate-800 bg-slate-900 p-2.5 text-slate-200">
+                    <div className="whitespace-pre-wrap rounded border border-border-subtle bg-panel p-2.5 text-content-primary">
                       {candidateAiReply}
                     </div>
                   )}
@@ -1620,27 +1622,27 @@ export function InterviewWorkspacePage() {
           role="dialog"
           aria-modal="true"
           aria-label="End Interview Session"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <form
             onSubmit={handleEndSession}
-            className="w-full max-w-md space-y-3.5 rounded-xl border border-slate-800 bg-slate-900 p-5 text-xs shadow-2xl"
+            className="w-full max-w-md space-y-3.5 rounded-xl border border-border-subtle bg-surface p-5 text-xs shadow-2xl"
           >
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-content-primary">
               Complete Interview &amp; Record Evaluation
             </h2>
-            <p className="text-slate-400">
+            <p className="text-content-secondary">
               Ending the interview stops the timer, locks candidate editing, and compiles the
               session summary report.
             </p>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-slate-300">Recommendation</label>
+                <label className="mb-1 block text-content-secondary">Recommendation</label>
                 <select
                   value={endRecommendation}
                   onChange={(e) => setEndRecommendation(e.target.value as InterviewRecommendation)}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100"
+                  className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary"
                 >
                   <option value="STRONG_HIRE">Strong Hire</option>
                   <option value="HIRE">Hire</option>
@@ -1650,26 +1652,26 @@ export function InterviewWorkspacePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-slate-300">Overall Score (1-10)</label>
+                <label className="mb-1 block text-content-secondary">Overall Score (1-10)</label>
                 <input
                   type="number"
                   min={1}
                   max={10}
                   value={endScore}
                   onChange={(e) => setEndScore(Number(e.target.value) || 1)}
-                  className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100"
+                  className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-300">Final Summary (Private)</label>
+              <label className="mb-1 block text-content-secondary">Final Summary (Private)</label>
               <textarea
                 rows={3}
                 value={endSummaryText}
                 onChange={(e) => setEndSummaryText(e.target.value)}
                 placeholder="Strengths, growth areas, hiring signal..."
-                className="w-full rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100"
+                className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary"
               />
             </div>
 

@@ -211,7 +211,7 @@ export function IdeBottomPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] uppercase tracking-wider text-content-muted">
-                    ASTROCODE Execution Engine (OnlineCompiler.io)
+                    Execution Output
                   </span>
                   {executionResult && (
                     <>
@@ -257,7 +257,7 @@ export function IdeBottomPanel({
               {executing && (
                 <div className="flex items-center gap-2 rounded border border-accent-primary/30 bg-accent-primary/10 px-3 py-2 text-accent-primary">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Submitting code to OnlineCompiler.io and awaiting output...</span>
+                  <span>Running code and awaiting output...</span>
                 </div>
               )}
 
@@ -332,7 +332,7 @@ export function IdeBottomPanel({
 
               {!executing && !executionResult && !executionError && outputLines.length === 0 && (
                 <p className="text-content-muted">
-                  Click Run to execute Java, Python, C, or C++ via OnlineCompiler.io with optional custom input.
+                  Click Run to execute Java, Python, C, or C++ with optional custom input.
                 </p>
               )}
 

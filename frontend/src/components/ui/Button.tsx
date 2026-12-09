@@ -15,13 +15,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent-primary text-content-primary hover:bg-accent-primaryHover border border-accent-primary/80',
+    'bg-accent-primary text-white hover:bg-accent-primaryHover border border-accent-primary/90 shadow-sm',
   secondary:
-    'bg-panel text-content-primary hover:bg-surface border border-border-strong',
+    'bg-surface text-content-primary hover:bg-panel border border-border-subtle hover:border-border-strong',
   ghost:
     'bg-transparent text-content-secondary hover:text-content-primary hover:bg-panel border border-transparent',
   danger:
-    'bg-status-error/15 text-status-error hover:bg-status-error/25 border border-status-error/40',
+    'bg-status-error/10 text-status-error hover:bg-status-error/20 border border-status-error/35',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -44,7 +44,7 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-accent-primary/60 focus:ring-offset-1 focus:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-accent-primary/60 focus:ring-offset-1 focus:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : leftIcon}

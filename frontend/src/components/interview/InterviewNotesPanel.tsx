@@ -38,23 +38,23 @@ export function InterviewNotesPanel({
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-950/50 text-xs">
-      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2.5">
-        <div className="flex items-center gap-1.5 text-amber-300">
+    <div className="flex h-full flex-col overflow-hidden bg-surface text-xs">
+      <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2.5">
+        <div className="flex items-center gap-1.5 text-status-warning">
           <Lock className="h-3.5 w-3.5" />
           <span className="font-semibold uppercase tracking-wider">Private Interviewer Notes</span>
         </div>
-        <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-200">
+        <span className="rounded border border-status-warning/30 bg-status-warning/10 px-1.5 py-0.5 text-[10px] text-status-warning">
           Hidden from Candidate
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-2 border-b border-slate-800 p-3">
+      <form onSubmit={handleSubmit} className="space-y-2 border-b border-border-subtle p-3">
         <select
           aria-label="Note category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100 focus:border-amber-500 focus:outline-none"
+          className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary focus:border-status-warning focus:outline-none"
         >
           {NOTE_CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>
@@ -68,12 +68,12 @@ export function InterviewNotesPanel({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           placeholder="Add private observations, hints given, complexity analysis..."
-          className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+          className="w-full rounded border border-border-subtle bg-canvas px-2.5 py-1.5 text-content-primary placeholder:text-content-muted focus:border-status-warning focus:outline-none"
         />
         <button
           type="submit"
           disabled={saving || !content.trim()}
-          className="flex w-full items-center justify-center gap-1.5 rounded bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-500 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1.5 rounded bg-status-warning px-3 py-1.5 font-medium text-white hover:opacity-90 disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" />
           {saving ? 'Saving Note...' : 'Add Private Note'}
@@ -82,14 +82,14 @@ export function InterviewNotesPanel({
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
         {notes.length === 0 ? (
-          <div className="rounded border border-dashed border-slate-800 p-4 text-center text-slate-500">
+          <div className="rounded border border-dashed border-border-subtle p-4 text-center text-content-muted">
             No private notes yet. Only interviewers can view these notes.
           </div>
         ) : (
           notes.map((note) => (
-            <div key={note.id} className="rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
+            <div key={note.id} className="rounded-lg border border-border-subtle bg-panel p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
+                <span className="rounded border border-status-warning/30 bg-status-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-status-warning">
                   {note.category}
                 </span>
                 <button
@@ -97,13 +97,13 @@ export function InterviewNotesPanel({
                   onClick={() => void onDeleteNote(note.id)}
                   title="Delete note"
                   aria-label="Delete note"
-                  className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                  className="rounded p-1 text-content-muted hover:bg-surface hover:text-status-error"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-slate-200">{note.content}</p>
-              <p className="mt-1 text-[10px] text-slate-500">
+              <p className="mt-1.5 whitespace-pre-wrap text-content-primary">{note.content}</p>
+              <p className="mt-1 text-[10px] text-content-muted">
                 @{note.authorUsername} &bull; {new Date(note.createdAt).toLocaleTimeString()}
               </p>
             </div>

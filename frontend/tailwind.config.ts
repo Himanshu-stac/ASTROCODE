@@ -6,27 +6,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: '#0B0F19',
-        surface: '#111827',
-        panel: '#151D2B',
+        canvas: 'rgb(var(--bg-canvas) / <alpha-value>)',
+        surface: 'rgb(var(--bg-surface) / <alpha-value>)',
+        panel: 'rgb(var(--bg-panel) / <alpha-value>)',
         border: {
-          subtle: '#1F2937',
-          strong: '#374151',
+          subtle: 'rgb(var(--border-subtle) / <alpha-value>)',
+          strong: 'rgb(var(--border-strong) / <alpha-value>)',
         },
         accent: {
-          primary: '#6366F1',
-          primaryHover: '#4F46E5',
-          secondary: '#06B6D4',
+          primary: 'rgb(var(--accent-primary) / <alpha-value>)',
+          primaryHover: 'rgb(var(--accent-primary-hover) / <alpha-value>)',
+          secondary: 'rgb(var(--accent-secondary) / <alpha-value>)',
         },
         status: {
-          success: '#10B981',
-          error: '#EF4444',
-          warning: '#F59E0B',
+          success: 'rgb(var(--status-success) / <alpha-value>)',
+          error: 'rgb(var(--status-error) / <alpha-value>)',
+          warning: 'rgb(var(--status-warning) / <alpha-value>)',
         },
         content: {
-          primary: '#F9FAFB',
-          secondary: '#9CA3AF',
-          muted: '#6B7280',
+          primary: 'rgb(var(--text-primary) / <alpha-value>)',
+          secondary: 'rgb(var(--text-secondary) / <alpha-value>)',
+          muted: 'rgb(var(--text-muted) / <alpha-value>)',
         },
       },
       fontFamily: {
@@ -34,11 +34,11 @@ const config: Config = {
         mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       borderRadius: {
-        panel: '8px',
+        panel: '10px',
       },
       boxShadow: {
-        panel: '0 1px 2px 0 rgba(0, 0, 0, 0.35)',
-        modal: '0 16px 40px -12px rgba(0, 0, 0, 0.65)',
+        panel: '0 1px 2px 0 rgba(0, 0, 0, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.14)',
+        modal: '0 20px 50px -12px rgba(0, 0, 0, 0.45)',
       },
     },
   },

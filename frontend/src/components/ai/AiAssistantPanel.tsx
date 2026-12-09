@@ -117,16 +117,13 @@ export function AiAssistantPanel({
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-3">
-      {/* Header + Provider & History Controls */}
+      {/* Header & Conversation Controls */}
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
           <span className="truncate text-xs font-semibold text-content-primary">
             ASTROCODE AI
           </span>
-          <Badge variant="default" className="font-mono text-[10px]">
-            {status?.provider ?? 'llm'}
-          </Badge>
         </div>
 
         <div className="flex items-center gap-1">
@@ -213,11 +210,18 @@ export function AiAssistantPanel({
                 ? ` • ${status.userDailyRemaining}/${status.userDailyLimit} today`
                 : ''}
             </span>
-            {status?.circuitState && status.circuitState !== 'CLOSED' && (
-              <Badge variant="warning" className="font-mono text-[9px]">
-                Cooldown ({status.circuitState})
-              </Badge>
-            )}
+            <div className="flex items-center gap-1">
+              {lastResponseMeta?.fallbackUsed && (
+                <Badge variant="warning" className="font-mono text-[9px]">
+                  fallback
+                </Badge>
+              )}
+              {status?.circuitState && status.circuitState !== 'CLOSED' && (
+                <Badge variant="warning" className="font-mono text-[9px]">
+                  Cooldown ({status.circuitState})
+                </Badge>
+              )}
+            </div>
           </div>
         ) : null}
       </div>
@@ -354,18 +358,6 @@ export function AiAssistantPanel({
                   {isUser ? 'You' : 'ASTROCODE AI'}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  {!isUser && msg.provider && (
-                    <span className="font-mono text-[10px] text-content-muted">
-                      {msg.provider}
-                      {msg.model ? ` • ${msg.model}` : ''}
-                      {msg.latencyMs ? ` • ${msg.latencyMs}ms` : ''}
-                    </span>
-                  )}
-                  {!isUser && lastResponseMeta?.fallbackUsed && messages[messages.length - 1]?.id === msg.id && (
-                    <Badge variant="warning" className="font-mono text-[9px]">
-                      fallback
-                    </Badge>
-                  )}
                   {!isUser && (
                     <button
                       type="button"

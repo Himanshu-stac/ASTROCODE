@@ -594,7 +594,7 @@ export function ProjectWorkspacePage() {
                 <FileCode2 className="h-10 w-10 text-content-muted" />
                 <p className="mt-3 text-sm font-medium text-content-primary">No file open</p>
                 <p className="mt-1 max-w-xs text-xs text-content-secondary">
-                  Select a file from the explorer or create a new file to start editing in Monaco.
+                  Select a file from the explorer or create a new file to start editing.
                 </p>
               </div>
             )}
@@ -676,10 +676,10 @@ export function ProjectWorkspacePage() {
           <span className="text-content-secondary">ASTROCODE IDE</span>
           <span>
             {connectionStatus === 'connected' && crdtSynced
-              ? 'CRDT: Synced'
+              ? 'Sync: Connected'
               : connectionStatus === 'connecting'
-                ? 'CRDT: Connecting'
-                : 'CRDT: Offline'}
+                ? 'Sync: Connecting'
+                : 'Sync: Offline'}
           </span>
           <button
             type="button"

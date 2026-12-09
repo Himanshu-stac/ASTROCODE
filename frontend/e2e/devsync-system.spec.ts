@@ -63,7 +63,7 @@ test.describe('ASTROCODE Full System E2E Suite', () => {
     await alicePage.goto('/');
     await expect(alicePage).toHaveTitle(/ASTROCODE/i);
     await expect(alicePage.getByText(/CHILL, PILL and CODE/i).first()).toBeVisible();
-    await expect(alicePage.getByText(/API \+ DB:\s*UP/i)).toBeVisible();
+    await expect(alicePage.getByText(/Code together\./i)).toBeVisible();
 
     // 2. Login via UI & create project + file + room via API/UI
     await Promise.all([
@@ -120,8 +120,8 @@ test.describe('ASTROCODE Full System E2E Suite', () => {
 
     await expect(alicePage.getByText(`SysTest Room ${ts}`)).toBeVisible();
     await expect(bobPage.getByText(`SysTest Room ${ts}`)).toBeVisible();
-    await expect(alicePage.getByText(/CRDT:\s*Synced/i)).toBeVisible();
-    await expect(bobPage.getByText(/CRDT:\s*Synced/i)).toBeVisible();
+    await expect(alicePage.getByText(/Sync:\s*Connected/i)).toBeVisible();
+    await expect(bobPage.getByText(/Sync:\s*Connected/i)).toBeVisible();
 
     // 4. Real-time Room Chat delivery
     const chatInput = alicePage.getByPlaceholder(/Send a message to room/i);

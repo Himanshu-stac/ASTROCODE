@@ -85,7 +85,7 @@ export function WorkspaceShellPage() {
               {section === 'design-system' && 'ASTROCODE UI Design System'}
             </h1>
             <p className="mt-1 text-xs text-content-secondary">
-              Phase 1 verification shell for backend connectivity, Monaco rendering, and reusable UI primitives.
+              Diagnostic workspace for service health, editor rendering, and UI tokens.
             </p>
           </div>
 
@@ -107,9 +107,9 @@ export function WorkspaceShellPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Server className="h-4 w-4 text-accent-secondary" />
-                    Spring Boot Backend
+                    Application API
                   </CardTitle>
-                  <CardDescription>GET /api/health via Axios client</CardDescription>
+                  <CardDescription>Service availability check</CardDescription>
                 </div>
                 <Badge variant={health?.status === 'UP' ? 'success' : 'error'}>
                   {health?.status ?? (healthLoading ? 'CHECKING' : 'OFFLINE')}
@@ -147,9 +147,9 @@ export function WorkspaceShellPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Database className="h-4 w-4 text-accent-primary" />
-                    PostgreSQL + Flyway
+                    Database Connectivity
                   </CardTitle>
-                  <CardDescription>Verified via SELECT 1 probe</CardDescription>
+                  <CardDescription>Primary datastore status</CardDescription>
                 </div>
                 <Badge variant={health?.database === 'UP' ? 'success' : 'error'}>
                   {health?.database ?? (healthLoading ? 'CHECKING' : 'DOWN')}
@@ -164,13 +164,10 @@ export function WorkspaceShellPage() {
                   )}
                   <span className="text-content-primary">
                     {health?.database === 'UP'
-                      ? 'PostgreSQL connection pool and Flyway baseline verified.'
-                      : 'Database not reachable from backend.'}
+                      ? 'Database connection pool is healthy and responding.'
+                      : 'Database not reachable from server.'}
                   </span>
                 </div>
-                <p className="rounded-md border border-border-subtle bg-canvas p-3 font-mono text-[11px] text-content-secondary">
-                  Migration: V1__init_baseline.sql (system_metadata + pgcrypto)
-                </p>
               </CardContent>
             </Card>
           </div>
@@ -187,7 +184,7 @@ export function WorkspaceShellPage() {
                     onClick={() => handleLanguageChange(langOption)}
                     className={`rounded-md px-2.5 py-1 font-mono text-xs uppercase transition-colors ${
                       language === langOption
-                        ? 'bg-accent-primary text-content-primary'
+                        ? 'bg-accent-primary text-white'
                         : 'bg-surface text-content-secondary hover:text-content-primary'
                     }`}
                   >
@@ -222,7 +219,7 @@ export function WorkspaceShellPage() {
             <div className="border-t border-border-subtle bg-surface px-4 py-3">
               <div className="flex items-center gap-2 text-xs text-content-secondary">
                 <Terminal className="h-3.5 w-3.5 text-accent-secondary" />
-                <span>Output Terminal (Powered by OnlineCompiler.io)</span>
+                <span>Output Terminal</span>
               </div>
             </div>
           </Card>
@@ -234,7 +231,7 @@ export function WorkspaceShellPage() {
               <CardHeader>
                 <CardTitle>Buttons & Badges</CardTitle>
                 <CardDescription>
-                  Consistent dark developer palette (#0B0F19 canvas, #111827 surface, #151D2B panel, #6366F1 indigo).
+                  Semantic light and dark theme tokens with restrained indigo and cyan accents.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

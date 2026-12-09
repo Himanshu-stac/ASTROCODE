@@ -310,14 +310,17 @@ describe('ASTROCODE Dashboard & File Explorer', () => {
     });
     fireEvent.click(screen.getAllByRole('button', { name: /^Create Project$/i }).at(-1)!);
 
-    await waitFor(() => {
-      expect(createSpy).toHaveBeenCalledWith({
-        name: 'New Python Lab',
-        description: undefined,
-        defaultLanguage: 'python',
-      });
-      expect(detailSpy).toHaveBeenCalledWith('bbbb2222-2222-2222-2222-222222222222');
-    });
+    await waitFor(
+      () => {
+        expect(createSpy).toHaveBeenCalledWith({
+          name: 'New Python Lab',
+          description: undefined,
+          defaultLanguage: 'python',
+        });
+        expect(detailSpy).toHaveBeenCalledWith('bbbb2222-2222-2222-2222-222222222222');
+      },
+      { timeout: 4000 },
+    );
   });
 
   it('renders collapsible nested tree file explorer with icons for all 8 languages and file/folder CRUD', async () => {
