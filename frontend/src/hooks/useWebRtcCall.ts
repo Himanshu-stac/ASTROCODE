@@ -13,6 +13,13 @@ import type {
   RtcConnectionState,
 } from '../types/api';
 
+interface RtcCustomChannel {
+  loadRtcConfig: (channelId: string) => Promise<RtcConfigResponse>;
+  loadCallParticipants: (channelId: string) => Promise<CallParticipant[]>;
+  sendWsFrame: (payload: Record<string, unknown>) => boolean;
+  registerSignalListener: (listener: (signal: RtcSignalMessage) => void) => () => void;
+}
+
 interface UseWebRtcCallOptions {
   roomId?: string;
   currentUser: {
@@ -20,10 +27,26 @@ interface UseWebRtcCallOptions {
     username: string;
     fullName: string;
   } | null;
+  customChannel?: RtcCustomChannel;
 }
 
-export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
-  const { callParticipants, sendRoomWsFrame, registerRtcListener } = useRoomStore();
+export function useWebRtcCall({ roomId, currentUser, customChannel }: UseWebRtcCallOptions) {
+  const {
+    callParticipants: storeCallParticipants,
+    sendRoomWsFrame: storeSendWsFrame,
+    registerRtcListener: storeRegisterRtcListener,
+  } = useRoomStore();
+
+  const [customCallParticipants, setCustomCallParticipants] = useState<CallParticipant[]>([]);
+  const customCallParticipantsRef = useRef<CallParticipant[]>([]);
+  const isCustomChannel = Boolean(customChannel);
+  const callParticipants = isCustomChannel ? customCallParticipants : storeCallParticipants;
+  customCallParticipantsRef.current = customCallParticipants;
+
+  const sendWsFrame = customChannel?.sendWsFrame ?? storeSendWsFrame;
+  const registerSignalListener = customChannel?.registerSignalListener ?? storeRegisterRtcListener;
+  const loadRtcConfig = customChannel?.loadRtcConfig ?? fetchRtcConfig;
+  const loadCallParticipants = customChannel?.loadCallParticipants ?? fetchCallParticipants;
 
   const [inCall, setInCall] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -54,15 +77,18 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
   useEffect(() => {
     if (!roomId || !currentUser) return;
     let cancelled = false;
-    void fetchRtcConfig(roomId)
+    void loadRtcConfig(roomId)
       .then((cfg) => {
         if (!cancelled) setRtcConfig(cfg);
       })
       .catch(() => undefined);
 
-    void fetchCallParticipants(roomId)
+    void loadCallParticipants(roomId)
       .then((list: CallParticipant[]) => {
-        if (!cancelled && list.length > 0) {
+        if (cancelled) return;
+        if (isCustomChannel) {
+          setCustomCallParticipants(list);
+        } else if (list.length > 0) {
           useRoomStore.setState({ callParticipants: list });
         }
       })
@@ -71,7 +97,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     return () => {
       cancelled = true;
     };
-  }, [roomId, currentUser]);
+  }, [roomId, currentUser, isCustomChannel, loadCallParticipants, loadRtcConfig]);
 
   const stopAllMediaTracks = useCallback(() => {
     cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -83,7 +109,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
 
   const leaveCall = useCallback(() => {
     if (inCallRef.current) {
-      sendRoomWsFrame({ type: 'CALL_LEAVE' });
+      sendWsFrame({ type: 'CALL_LEAVE' });
     }
     transportRef.current?.closeAll();
     transportRef.current = null;
@@ -99,32 +125,61 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     setConnectionState('idle');
     setRtcError(null);
     if (currentUser?.id) {
-      useRoomStore.setState((state) => ({
-        callParticipants: state.callParticipants.filter((p) => p.userId !== currentUser.id),
-      }));
+      if (isCustomChannel) {
+        setCustomCallParticipants((prev) => prev.filter((p) => p.userId !== currentUser.id));
+      } else {
+        useRoomStore.setState((state) => ({
+          callParticipants: state.callParticipants.filter((p) => p.userId !== currentUser.id),
+        }));
+      }
     }
-  }, [currentUser?.id, sendRoomWsFrame, stopAllMediaTracks]);
+  }, [currentUser?.id, isCustomChannel, sendWsFrame, stopAllMediaTracks]);
 
   // Ensure cleanup on unmount or room switch
   useEffect(() => {
     return () => {
       if (inCallRef.current) {
-        sendRoomWsFrame({ type: 'CALL_LEAVE' });
+        sendWsFrame({ type: 'CALL_LEAVE' });
       }
       transportRef.current?.closeAll();
       transportRef.current = null;
       stopAllMediaTracks();
     };
-  }, [roomId, sendRoomWsFrame, stopAllMediaTracks]);
+  }, [roomId, sendWsFrame, stopAllMediaTracks]);
 
-  // Listen to WebRTC signaling messages routed through Room WebSocket
+  // Listen to WebRTC signaling messages routed through Room/Interview WebSocket
   useEffect(() => {
-    const unsubscribe = registerRtcListener((signal: RtcSignalMessage) => {
+    const unsubscribe = registerSignalListener((signal: RtcSignalMessage) => {
+      if (isCustomChannel) {
+        const raw = signal as unknown as {
+          type?: string;
+          participants?: CallParticipant[];
+          participant?: CallParticipant;
+          userId?: string;
+        };
+        if (raw.type === 'CALL_STATE' && Array.isArray(raw.participants)) {
+          setCustomCallParticipants(raw.participants);
+        } else if (raw.type === 'CALL_PEER_JOINED' && raw.participant) {
+          const joined = raw.participant;
+          setCustomCallParticipants((prev) => [
+            ...prev.filter((p) => p.userId !== joined.userId),
+            joined,
+          ]);
+        } else if (raw.type === 'CALL_MEDIA_STATE' && raw.participant) {
+          const updated = raw.participant;
+          setCustomCallParticipants((prev) =>
+            prev.map((p) => (p.userId === updated.userId ? { ...p, ...updated } : p)),
+          );
+        } else if (raw.type === 'CALL_PEER_LEFT' && raw.userId) {
+          setCustomCallParticipants((prev) => prev.filter((p) => p.userId !== raw.userId));
+        }
+      }
+
       if (!inCallRef.current) return;
 
       if (signal.type === 'WS_RECONNECTED') {
         setConnectionState('reconnecting');
-        sendRoomWsFrame({
+        sendWsFrame({
           type: 'CALL_JOIN',
           audioEnabled: audioRef.current,
           videoEnabled: videoRef.current,
@@ -140,7 +195,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     });
 
     return unsubscribe;
-  }, [registerRtcListener, sendRoomWsFrame]);
+  }, [isCustomChannel, registerSignalListener, sendWsFrame]);
 
   // Compute aggregated connection status across peers
   useEffect(() => {
@@ -174,7 +229,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     setConnectionState('connecting');
 
     try {
-      const cfg = rtcConfig ?? (await fetchRtcConfig(roomId));
+      const cfg = rtcConfig ?? (await loadRtcConfig(roomId));
       setRtcConfig(cfg);
 
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -216,7 +271,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
       const transport = new MeshWebRtcTransport({
         currentUserId: currentUser.id,
         iceServers,
-        sendSignal: sendRoomWsFrame,
+        sendSignal: sendWsFrame,
         onRemoteStream: (peerId, rStream) => {
           setRemoteStreams((prev) => ({ ...prev, [peerId]: rStream }));
         },
@@ -238,12 +293,15 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
       });
 
       transportRef.current = transport;
-      await transport.join(stream, useRoomStore.getState().callParticipants);
+      const existingParticipants = isCustomChannel
+        ? customCallParticipantsRef.current
+        : useRoomStore.getState().callParticipants;
+      await transport.join(stream, existingParticipants);
 
       setInCall(true);
       inCallRef.current = true;
 
-      const sent = sendRoomWsFrame({
+      const sent = sendWsFrame({
         type: 'CALL_JOIN',
         audioEnabled: micEnabled,
         videoEnabled: camEnabled,
@@ -261,7 +319,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     } finally {
       setJoining(false);
     }
-  }, [currentUser, joining, roomId, rtcConfig, sendRoomWsFrame, stopAllMediaTracks]);
+  }, [currentUser, isCustomChannel, joining, loadRtcConfig, roomId, rtcConfig, sendWsFrame, stopAllMediaTracks]);
 
   const toggleAudio = useCallback(() => {
     const stream = cameraStreamRef.current;
@@ -271,13 +329,13 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
       track.enabled = next;
     });
     setAudioEnabled(next);
-    sendRoomWsFrame({
+    sendWsFrame({
       type: 'CALL_MEDIA_STATE',
       audioEnabled: next,
       videoEnabled: videoRef.current,
       screenSharing: screenRef.current,
     });
-  }, [sendRoomWsFrame]);
+  }, [sendWsFrame]);
 
   const toggleVideo = useCallback(() => {
     const stream = cameraStreamRef.current;
@@ -292,13 +350,13 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
       track.enabled = next;
     });
     setVideoEnabled(next);
-    sendRoomWsFrame({
+    sendWsFrame({
       type: 'CALL_MEDIA_STATE',
       audioEnabled: audioRef.current,
       videoEnabled: next,
       screenSharing: screenRef.current,
     });
-  }, [sendRoomWsFrame]);
+  }, [sendWsFrame]);
 
   const stopScreenShare = useCallback(async () => {
     if (!screenRef.current) return;
@@ -311,13 +369,13 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
     await transportRef.current?.replaceVideoTrack(camTrack);
     setLocalDisplayStream(camStream);
 
-    sendRoomWsFrame({
+    sendWsFrame({
       type: 'CALL_MEDIA_STATE',
       audioEnabled: audioRef.current,
       videoEnabled: Boolean(camTrack && camTrack.enabled),
       screenSharing: false,
     });
-  }, [sendRoomWsFrame]);
+  }, [sendWsFrame]);
 
   const toggleScreenShare = useCallback(async () => {
     if (screenRef.current) {
@@ -348,7 +406,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
         void stopScreenShare();
       };
 
-      sendRoomWsFrame({
+      sendWsFrame({
         type: 'CALL_MEDIA_STATE',
         audioEnabled: audioRef.current,
         videoEnabled: videoRef.current,
@@ -359,7 +417,7 @@ export function useWebRtcCall({ roomId, currentUser }: UseWebRtcCallOptions) {
         setRtcError(err.message);
       }
     }
-  }, [sendRoomWsFrame, stopScreenShare]);
+  }, [sendWsFrame, stopScreenShare]);
 
   const tiles: PeerMediaTile[] = useMemo(() => {
     if (!inCall || !currentUser) return [];

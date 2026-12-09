@@ -4,21 +4,36 @@ import com.devsync.auth.model.User;
 import com.devsync.auth.repository.UserRepository;
 import com.devsync.common.exception.BadRequestException;
 import com.devsync.common.exception.ResourceNotFoundException;
+import com.devsync.execution.exception.ExecutionTimeoutException;
+import com.devsync.execution.exception.ExecutionUnavailableException;
 import com.devsync.interview.dto.CreateInterviewInvitationRequest;
 import com.devsync.interview.dto.CreateInterviewRequest;
 import com.devsync.interview.dto.EndInterviewRequest;
+import com.devsync.interview.dto.EvaluationRubricDto;
+import com.devsync.interview.dto.EvaluationRubricRequest;
+import com.devsync.interview.dto.InterviewChatMessageDto;
+import com.devsync.interview.dto.InterviewChatRequest;
 import com.devsync.interview.dto.InterviewDetailDto;
 import com.devsync.interview.dto.InterviewInvitationDto;
+import com.devsync.interview.dto.InterviewLifecycleRequest;
 import com.devsync.interview.dto.InterviewNoteDto;
 import com.devsync.interview.dto.InterviewNoteRequest;
 import com.devsync.interview.dto.InterviewParticipantDto;
 import com.devsync.interview.dto.InterviewReportDto;
+import com.devsync.interview.dto.InterviewRunTestsRequest;
+import com.devsync.interview.dto.InterviewSettingsRequest;
 import com.devsync.interview.dto.InterviewSubmissionDto;
 import com.devsync.interview.dto.InterviewSummaryListDto;
+import com.devsync.interview.dto.InterviewTestCaseDto;
+import com.devsync.interview.dto.InterviewTestCaseRequest;
+import com.devsync.interview.dto.InterviewTestCaseResultDto;
+import com.devsync.interview.dto.InterviewTestSuiteRunDto;
 import com.devsync.interview.dto.JoinInterviewRequest;
 import com.devsync.interview.dto.SubmitSolutionRequest;
 import com.devsync.interview.dto.TimerActionRequest;
 import com.devsync.interview.dto.UpdateProblemRequest;
+import com.devsync.interview.model.InterviewChatMessage;
+import com.devsync.interview.model.InterviewDifficulty;
 import com.devsync.interview.model.InterviewInvitation;
 import com.devsync.interview.model.InterviewNote;
 import com.devsync.interview.model.InterviewParticipant;
@@ -27,12 +42,15 @@ import com.devsync.interview.model.InterviewRole;
 import com.devsync.interview.model.InterviewSession;
 import com.devsync.interview.model.InterviewStatus;
 import com.devsync.interview.model.InterviewSubmission;
+import com.devsync.interview.model.InterviewTestCase;
 import com.devsync.interview.model.TimerStatus;
+import com.devsync.interview.repository.InterviewChatMessageRepository;
 import com.devsync.interview.repository.InterviewInvitationRepository;
 import com.devsync.interview.repository.InterviewNoteRepository;
 import com.devsync.interview.repository.InterviewParticipantRepository;
 import com.devsync.interview.repository.InterviewSessionRepository;
 import com.devsync.interview.repository.InterviewSubmissionRepository;
+import com.devsync.interview.repository.InterviewTestCaseRepository;
 import com.devsync.project.model.FileNodeType;
 import com.devsync.project.model.Project;
 import com.devsync.project.model.ProjectFile;
@@ -41,15 +59,21 @@ import com.devsync.project.model.ProjectRole;
 import com.devsync.project.repository.ProjectFileRepository;
 import com.devsync.project.repository.ProjectMemberRepository;
 import com.devsync.project.repository.ProjectRepository;
+import com.devsync.rtc.dto.CallParticipantDto;
+import com.devsync.rtc.dto.RtcConfigResponse;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,17 +85,22 @@ public class InterviewService {
 
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final List<String> DEFAULT_ALLOWED_LANGUAGES =
+        List.of("java", "python", "cpp", "c", "javascript", "typescript");
 
     private final InterviewSessionRepository sessionRepository;
     private final InterviewParticipantRepository participantRepository;
     private final InterviewInvitationRepository invitationRepository;
     private final InterviewSubmissionRepository submissionRepository;
     private final InterviewNoteRepository noteRepository;
+    private final InterviewTestCaseRepository testCaseRepository;
+    private final InterviewChatMessageRepository chatMessageRepository;
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectFileRepository fileRepository;
     private final UserRepository userRepository;
     private final InterviewRealtimeService realtimeService;
+    private final InterviewAssessmentService assessmentService;
 
     public InterviewService(
         InterviewSessionRepository sessionRepository,
@@ -79,22 +108,28 @@ public class InterviewService {
         InterviewInvitationRepository invitationRepository,
         InterviewSubmissionRepository submissionRepository,
         InterviewNoteRepository noteRepository,
+        InterviewTestCaseRepository testCaseRepository,
+        InterviewChatMessageRepository chatMessageRepository,
         ProjectRepository projectRepository,
         ProjectMemberRepository projectMemberRepository,
         ProjectFileRepository fileRepository,
         UserRepository userRepository,
-        InterviewRealtimeService realtimeService
+        InterviewRealtimeService realtimeService,
+        InterviewAssessmentService assessmentService
     ) {
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
         this.invitationRepository = invitationRepository;
         this.submissionRepository = submissionRepository;
         this.noteRepository = noteRepository;
+        this.testCaseRepository = testCaseRepository;
+        this.chatMessageRepository = chatMessageRepository;
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
         this.realtimeService = realtimeService;
+        this.assessmentService = assessmentService;
     }
 
     @Transactional
@@ -103,6 +138,7 @@ public class InterviewService {
             .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         String lang = normalizeLanguage(request.defaultLanguage());
+        List<String> allowedLangs = normalizeAllowedLanguages(request.allowedLanguages(), lang);
         int durationMinutes = request.durationMinutes() != null ? request.durationMinutes() : 45;
         int durationSeconds = durationMinutes * 60;
 
@@ -130,6 +166,9 @@ public class InterviewService {
             interviewer
         ));
 
+        boolean startNow = !Boolean.FALSE.equals(request.startImmediately());
+        InterviewStatus initialStatus = startNow ? InterviewStatus.ACTIVE : InterviewStatus.SCHEDULED;
+
         InterviewSession session = new InterviewSession();
         session.setProject(project);
         session.setSolutionFileId(solutionFile.getId());
@@ -138,7 +177,18 @@ public class InterviewService {
         session.setProblemTitle(request.problemTitle().trim());
         session.setProblemDescription(request.problemDescription().trim());
         session.setDefaultLanguage(lang);
-        session.setStatus(InterviewStatus.ACTIVE);
+        session.setDescription(trimToNull(request.description()));
+        session.setDifficulty(request.difficulty() != null ? request.difficulty() : InterviewDifficulty.MEDIUM);
+        session.setAllowedLanguages(String.join(",", allowedLangs));
+        session.setScheduledAt(request.scheduledAt());
+        session.setAllowCandidateAi(Boolean.TRUE.equals(request.allowCandidateAi()));
+        session.setExecutionTimeLimitMs(
+            request.executionTimeLimitMs() != null ? request.executionTimeLimitMs() : 5000
+        );
+        session.setMemoryLimitKb(
+            request.memoryLimitKb() != null ? request.memoryLimitKb() : 262144
+        );
+        session.setStatus(initialStatus);
         session.setTimerStatus(TimerStatus.IDLE);
         session.setDurationSeconds(durationSeconds);
         session.setRemainingSecondsSnapshot(durationSeconds);
@@ -146,6 +196,10 @@ public class InterviewService {
         session = sessionRepository.save(session);
 
         participantRepository.save(new InterviewParticipant(session, interviewer, InterviewRole.INTERVIEWER));
+
+        if (request.testCases() != null && !request.testCases().isEmpty()) {
+            saveTestCaseList(session, request.testCases());
+        }
 
         InterviewInvitation initialInvite = new InterviewInvitation();
         initialInvite.setSession(session);
@@ -183,7 +237,11 @@ public class InterviewService {
                     participantsCount,
                     submissionCount,
                     session.getCreatedAt(),
-                    session.getEndedAt()
+                    session.getEndedAt(),
+                    session.getDifficulty(),
+                    session.getScheduledAt(),
+                    parseAllowedLanguages(session.getAllowedLanguages()),
+                    session.isAllowCandidateAi()
                 );
             })
             .toList();
@@ -195,6 +253,14 @@ public class InterviewService {
         return buildDetailDto(participant.getSession(), participant.getRole());
     }
 
+    @Transactional(readOnly = true)
+    public List<InterviewInvitationDto> listInvitations(UUID sessionId, UUID actorId) {
+        requireInterviewer(sessionId, actorId);
+        return invitationRepository.findAllBySessionIdOrderByCreatedAtDesc(sessionId).stream()
+            .map(this::toInvitationDto)
+            .toList();
+    }
+
     @Transactional
     public InterviewInvitationDto createInvitation(
         UUID sessionId,
@@ -203,8 +269,8 @@ public class InterviewService {
     ) {
         InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
         InterviewSession session = interviewer.getSession();
-        if (session.getStatus() == InterviewStatus.COMPLETED) {
-            throw new BadRequestException("Cannot create invitations for a completed interview session");
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot create invitations for a completed or cancelled interview session");
         }
 
         int hours = (request != null && request.expiresInHours() != null) ? request.expiresInHours() : 72;
@@ -217,6 +283,18 @@ public class InterviewService {
         invite = invitationRepository.save(invite);
 
         return toInvitationDto(invite);
+    }
+
+    @Transactional
+    public void revokeInvitation(UUID sessionId, UUID invitationId, UUID actorId) {
+        requireInterviewer(sessionId, actorId);
+        InterviewInvitation invite = invitationRepository.findById(invitationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Interview invitation not found"));
+        if (!invite.getSession().getId().equals(sessionId)) {
+            throw new ResourceNotFoundException("Interview invitation not found");
+        }
+        invite.setRevoked(true);
+        invitationRepository.save(invite);
     }
 
     @Transactional
@@ -250,8 +328,8 @@ public class InterviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Interview room code not found"));
         }
 
-        if (session.getStatus() == InterviewStatus.COMPLETED) {
-            throw new BadRequestException("This interview session has already ended");
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("This interview session has already ended or been cancelled");
         }
 
         InterviewParticipant existing = participantRepository
@@ -264,7 +342,10 @@ public class InterviewService {
         InterviewParticipant candidate = participantRepository.save(
             new InterviewParticipant(session, user, InterviewRole.CANDIDATE)
         );
-        ensureProjectAccess(session.getProject(), user, ProjectRole.EDITOR);
+        ProjectRole projectRole = session.getStatus() == InterviewStatus.ACTIVE
+            ? ProjectRole.EDITOR
+            : ProjectRole.VIEWER;
+        ensureProjectAccess(session.getProject(), user, projectRole);
 
         if (claimedInvite != null && claimedInvite.getUsedAt() == null) {
             claimedInvite.setUsedAt(Instant.now());
@@ -279,6 +360,155 @@ public class InterviewService {
     }
 
     @Transactional
+    public InterviewDetailDto controlLifecycle(
+        UUID sessionId,
+        UUID actorId,
+        InterviewLifecycleRequest request
+    ) {
+        InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
+        InterviewSession session = interviewer.getSession();
+        String action = request.action().trim().toUpperCase(Locale.ROOT);
+        Instant now = Instant.now();
+
+        switch (action) {
+            case "START" -> {
+                if (session.getStatus() != InterviewStatus.SCHEDULED) {
+                    throw new BadRequestException("Only SCHEDULED interviews can be started (current: " + session.getStatus() + ")");
+                }
+                session.setStatus(InterviewStatus.ACTIVE);
+                if (session.getStartedAt() == null) {
+                    session.setStartedAt(now);
+                }
+                session.setPausedAt(null);
+                syncCandidateProjectRoles(session, ProjectRole.EDITOR);
+            }
+            case "PAUSE" -> {
+                if (session.getStatus() != InterviewStatus.ACTIVE) {
+                    throw new BadRequestException("Only ACTIVE interviews can be paused");
+                }
+                int remaining = computeRemainingSeconds(session, now);
+                session.setRemainingSecondsSnapshot(remaining);
+                session.setTimerStartedAt(null);
+                if (session.getTimerStatus() == TimerStatus.RUNNING) {
+                    session.setTimerStatus(TimerStatus.PAUSED);
+                }
+                session.setStatus(InterviewStatus.PAUSED);
+                session.setPausedAt(now);
+                syncCandidateProjectRoles(session, ProjectRole.VIEWER);
+            }
+            case "RESUME" -> {
+                if (session.getStatus() != InterviewStatus.PAUSED) {
+                    throw new BadRequestException("Only PAUSED interviews can be resumed");
+                }
+                session.setStatus(InterviewStatus.ACTIVE);
+                session.setPausedAt(null);
+                if (session.getTimerStatus() == TimerStatus.PAUSED && session.getRemainingSecondsSnapshot() > 0) {
+                    session.setTimerStartedAt(now);
+                    session.setTimerStatus(TimerStatus.RUNNING);
+                }
+                syncCandidateProjectRoles(session, ProjectRole.EDITOR);
+            }
+            case "CANCEL" -> {
+                if (isTerminal(session.getStatus())) {
+                    throw new BadRequestException("Cannot cancel an already completed or cancelled interview");
+                }
+                session.setRemainingSecondsSnapshot(computeRemainingSeconds(session, now));
+                session.setTimerStartedAt(null);
+                session.setTimerStatus(TimerStatus.ENDED);
+                session.setStatus(InterviewStatus.CANCELLED);
+                session.setCancelledAt(now);
+                session.setCancelReason(trimToNull(request.cancelReason()));
+                syncCandidateProjectRoles(session, ProjectRole.VIEWER);
+            }
+            case "RESCHEDULE" -> {
+                if (isTerminal(session.getStatus())) {
+                    throw new BadRequestException("Cannot reschedule a completed or cancelled interview");
+                }
+                if (request.scheduledAt() == null) {
+                    throw new BadRequestException("Provide a new scheduledAt timestamp to reschedule");
+                }
+                session.setRemainingSecondsSnapshot(computeRemainingSeconds(session, now));
+                session.setTimerStartedAt(null);
+                if (session.getTimerStatus() == TimerStatus.RUNNING) {
+                    session.setTimerStatus(TimerStatus.PAUSED);
+                }
+                session.setStatus(InterviewStatus.SCHEDULED);
+                session.setScheduledAt(request.scheduledAt());
+                if (request.durationMinutes() != null) {
+                    int sec = request.durationMinutes() * 60;
+                    session.setDurationSeconds(sec);
+                    session.setRemainingSecondsSnapshot(sec);
+                    session.setTimerStatus(TimerStatus.IDLE);
+                }
+                syncCandidateProjectRoles(session, ProjectRole.VIEWER);
+            }
+            default -> throw new BadRequestException("Unsupported lifecycle action: " + action);
+        }
+
+        session = sessionRepository.save(session);
+        InterviewSession saved = session;
+        int remaining = computeRemainingSeconds(saved, now);
+        runAfterCommit(() -> realtimeService.broadcastLifecycleUpdate(
+            sessionId,
+            saved.getStatus(),
+            saved.getTimerStatus(),
+            saved.getDurationSeconds(),
+            remaining,
+            saved.getTimerStartedAt(),
+            saved.getScheduledAt(),
+            saved.getEndedAt(),
+            saved.getCancelledAt(),
+            saved.getCancelReason()
+        ));
+
+        return buildDetailDto(saved, InterviewRole.INTERVIEWER);
+    }
+
+    @Transactional
+    public InterviewDetailDto updateSettings(
+        UUID sessionId,
+        UUID actorId,
+        InterviewSettingsRequest request
+    ) {
+        InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
+        InterviewSession session = interviewer.getSession();
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot modify settings after interview completion");
+        }
+
+        if (request.allowCandidateAi() != null) {
+            session.setAllowCandidateAi(request.allowCandidateAi());
+        }
+        if (request.executionTimeLimitMs() != null) {
+            session.setExecutionTimeLimitMs(request.executionTimeLimitMs());
+        }
+        if (request.memoryLimitKb() != null) {
+            session.setMemoryLimitKb(request.memoryLimitKb());
+        }
+        if (request.difficulty() != null) {
+            session.setDifficulty(request.difficulty());
+        }
+        if (request.allowedLanguages() != null && !request.allowedLanguages().isEmpty()) {
+            List<String> normalized = normalizeAllowedLanguages(request.allowedLanguages(), session.getDefaultLanguage());
+            session.setAllowedLanguages(String.join(",", normalized));
+        }
+
+        session = sessionRepository.save(session);
+        InterviewSession saved = session;
+        List<String> langs = parseAllowedLanguages(saved.getAllowedLanguages());
+        runAfterCommit(() -> realtimeService.broadcastSettingsUpdate(
+            sessionId,
+            saved.isAllowCandidateAi(),
+            saved.getExecutionTimeLimitMs(),
+            saved.getMemoryLimitKb(),
+            langs,
+            saved.getDifficulty()
+        ));
+
+        return buildDetailDto(saved, InterviewRole.INTERVIEWER);
+    }
+
+    @Transactional
     public InterviewDetailDto updateProblem(
         UUID sessionId,
         UUID actorId,
@@ -286,14 +516,17 @@ public class InterviewService {
     ) {
         InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
         InterviewSession session = interviewer.getSession();
-        if (session.getStatus() == InterviewStatus.COMPLETED) {
+        if (isTerminal(session.getStatus())) {
             throw new BadRequestException("Cannot edit problem statement after interview completion");
         }
 
         session.setProblemTitle(request.problemTitle().trim());
         session.setProblemDescription(request.problemDescription().trim());
         if (!isBlank(request.defaultLanguage())) {
-            session.setDefaultLanguage(normalizeLanguage(request.defaultLanguage()));
+            String lang = normalizeLanguage(request.defaultLanguage());
+            session.setDefaultLanguage(lang);
+            List<String> langs = normalizeAllowedLanguages(parseAllowedLanguages(session.getAllowedLanguages()), lang);
+            session.setAllowedLanguages(String.join(",", langs));
         }
         session = sessionRepository.save(session);
 
@@ -306,6 +539,106 @@ public class InterviewService {
     }
 
     @Transactional
+    public List<InterviewTestCaseDto> replaceTestCases(
+        UUID sessionId,
+        UUID actorId,
+        List<InterviewTestCaseRequest> requests
+    ) {
+        InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
+        InterviewSession session = interviewer.getSession();
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot modify test cases after interview completion");
+        }
+
+        testCaseRepository.deleteAllBySessionId(sessionId);
+        testCaseRepository.flush();
+        List<InterviewTestCase> saved = saveTestCaseList(session, requests);
+
+        runAfterCommit(() -> realtimeService.broadcastTestCasesUpdated(
+            sessionId,
+            role -> saved.stream().map(tc -> assessmentService.toTestCaseDto(tc, role)).toList()
+        ));
+
+        return saved.stream().map(tc -> assessmentService.toTestCaseDto(tc, InterviewRole.INTERVIEWER)).toList();
+    }
+
+    @Transactional
+    public InterviewTestCaseDto addTestCase(UUID sessionId, UUID actorId, InterviewTestCaseRequest request) {
+        InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
+        InterviewSession session = interviewer.getSession();
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot add test cases after interview completion");
+        }
+
+        List<InterviewTestCase> existing = testCaseRepository.findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(sessionId);
+        InterviewTestCase tc = new InterviewTestCase();
+        tc.setSession(session);
+        tc.setTitle(request.title().trim());
+        tc.setInput(request.input());
+        tc.setExpectedOutput(request.expectedOutput());
+        tc.setHidden(request.hidden());
+        tc.setOrderIndex(existing.size());
+        InterviewTestCase saved = testCaseRepository.save(tc);
+
+        List<InterviewTestCase> updated = testCaseRepository.findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(sessionId);
+        runAfterCommit(() -> realtimeService.broadcastTestCasesUpdated(
+            sessionId,
+            role -> updated.stream().map(item -> assessmentService.toTestCaseDto(item, role)).toList()
+        ));
+
+        return assessmentService.toTestCaseDto(saved, InterviewRole.INTERVIEWER);
+    }
+
+    @Transactional
+    public void deleteTestCase(UUID sessionId, UUID testCaseId, UUID actorId) {
+        requireInterviewer(sessionId, actorId);
+        InterviewTestCase tc = testCaseRepository.findById(testCaseId)
+            .orElseThrow(() -> new ResourceNotFoundException("Interview test case not found"));
+        if (!tc.getSession().getId().equals(sessionId)) {
+            throw new ResourceNotFoundException("Interview test case not found");
+        }
+        testCaseRepository.delete(tc);
+
+        List<InterviewTestCase> updated = testCaseRepository.findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(sessionId);
+        runAfterCommit(() -> realtimeService.broadcastTestCasesUpdated(
+            sessionId,
+            role -> updated.stream().map(item -> assessmentService.toTestCaseDto(item, role)).toList()
+        ));
+    }
+
+    @Transactional(readOnly = true)
+    public InterviewTestSuiteRunDto runTests(
+        UUID sessionId,
+        UUID actorId,
+        InterviewRunTestsRequest request
+    ) {
+        InterviewParticipant participant = requireParticipant(sessionId, actorId);
+        InterviewSession session = participant.getSession();
+        if (session.getStatus() != InterviewStatus.ACTIVE && participant.getRole() != InterviewRole.INTERVIEWER) {
+            throw new BadRequestException("Test execution is only allowed while the interview is ACTIVE");
+        }
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot execute tests after interview completion or cancellation");
+        }
+
+        String lang = normalizeLanguage(request.language());
+        validateAllowedLanguage(session, lang);
+
+        boolean publicOnly = participant.getRole() != InterviewRole.INTERVIEWER
+            || !Boolean.FALSE.equals(request.publicOnly());
+
+        List<InterviewTestCase> testCases = testCaseRepository.findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(sessionId);
+        return assessmentService.evaluateTestCases(
+            session,
+            lang,
+            request.sourceCode(),
+            testCases,
+            publicOnly,
+            participant.getRole()
+        );
+    }
+
+    @Transactional
     public InterviewDetailDto controlTimer(
         UUID sessionId,
         UUID actorId,
@@ -313,8 +646,8 @@ public class InterviewService {
     ) {
         InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
         InterviewSession session = interviewer.getSession();
-        if (session.getStatus() == InterviewStatus.COMPLETED) {
-            throw new BadRequestException("Cannot modify timer for a completed interview session");
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot modify timer for a completed or cancelled interview session");
         }
 
         String action = request.action().trim().toUpperCase(Locale.ROOT);
@@ -322,6 +655,10 @@ public class InterviewService {
 
         switch (action) {
             case "START" -> {
+                if (session.getStatus() == InterviewStatus.SCHEDULED) {
+                    session.setStatus(InterviewStatus.ACTIVE);
+                    syncCandidateProjectRoles(session, ProjectRole.EDITOR);
+                }
                 if (session.getTimerStatus() != TimerStatus.RUNNING) {
                     int remaining = computeRemainingSeconds(session, now);
                     if (remaining <= 0) {
@@ -385,15 +722,31 @@ public class InterviewService {
     ) {
         InterviewParticipant participant = requireParticipant(sessionId, actorId);
         InterviewSession session = participant.getSession();
-        if (session.getStatus() == InterviewStatus.COMPLETED) {
+        if (isTerminal(session.getStatus())) {
             throw new BadRequestException("Interview session has ended; new submissions are closed");
+        }
+        if (session.getStatus() == InterviewStatus.PAUSED || session.getStatus() == InterviewStatus.SCHEDULED) {
+            throw new BadRequestException("Interview session is currently " + session.getStatus() + "; resume before submitting");
         }
 
         Instant now = Instant.now();
+        String lang = normalizeLanguage(request.language());
+        validateAllowedLanguage(session, lang);
+
+        String hash = assessmentService.hashSubmission(lang, request.sourceCode());
+        List<InterviewSubmission> previousSubs = submissionRepository.findAllBySessionIdWithUser(sessionId);
+        if (!previousSubs.isEmpty()) {
+            InterviewSubmission latest = previousSubs.get(0);
+            if (latest.getSubmittedBy().getId().equals(actorId)
+                && hash.equals(latest.getSubmissionHash())
+                && Duration.between(latest.getSubmittedAt(), now).getSeconds() < 3) {
+                throw new BadRequestException("Duplicate submission ignored; wait a moment before re-submitting identical code.");
+            }
+        }
+
         int remaining = computeRemainingSeconds(session, now);
         int elapsed = Math.max(0, session.getDurationSeconds() - remaining);
 
-        String lang = normalizeLanguage(request.language());
         String fileName = !isBlank(request.fileName())
             ? request.fileName().trim()
             : defaultFileNameForLanguage(lang);
@@ -414,18 +767,100 @@ public class InterviewService {
         submission.setFileName(fileName);
         submission.setSourceCode(request.sourceCode());
         submission.setStdin(request.stdin());
-        submission.setExecutionStatus(trimToNull(request.executionStatus()));
-        submission.setStdout(request.stdout());
-        submission.setStderr(request.stderr());
-        submission.setCompileOutput(request.compileOutput());
-        submission.setExecutionTime(trimToNull(request.executionTime()));
-        submission.setMemoryUsageKb(request.memoryUsageKb());
+        submission.setSubmissionHash(hash);
         submission.setElapsedSeconds(elapsed);
+
+        List<InterviewTestCase> configuredTests = testCaseRepository.findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(sessionId);
+        if (!configuredTests.isEmpty()) {
+            try {
+                InterviewTestSuiteRunDto suiteResult = assessmentService.evaluateTestCases(
+                    session,
+                    lang,
+                    request.sourceCode(),
+                    configuredTests,
+                    false,
+                    InterviewRole.INTERVIEWER
+                );
+                submission.setExecutionStatus(suiteResult.verdict());
+                submission.setPassedTests(suiteResult.passedTests());
+                submission.setTotalTests(suiteResult.totalTests());
+                submission.setExecutionTimeMs(suiteResult.executionTimeMs());
+                submission.setExecutionTime(
+                    suiteResult.executionTimeMs() != null
+                        ? String.format(Locale.ROOT, "%.3f", suiteResult.executionTimeMs() / 1000.0)
+                        : null
+                );
+                submission.setMemoryUsageKb(suiteResult.memoryUsageKb());
+                submission.setCompileOutput(suiteResult.compileOutput());
+                submission.setStderr(suiteResult.stderr());
+                submission.setTestResultsJson(assessmentService.serializeResults(suiteResult.results()));
+            } catch (ExecutionUnavailableException | ExecutionTimeoutException ex) {
+                submission.setExecutionStatus(trimToNull(request.executionStatus()) != null
+                    ? trimToNull(request.executionStatus())
+                    : "Pending Execution");
+                submission.setStdout(request.stdout());
+                submission.setStderr(trimToNull(ex.getMessage()) != null ? ex.getMessage() : request.stderr());
+                submission.setCompileOutput(request.compileOutput());
+                submission.setExecutionTime(trimToNull(request.executionTime()));
+                submission.setMemoryUsageKb(request.memoryUsageKb());
+            }
+        } else {
+            submission.setExecutionStatus(trimToNull(request.executionStatus()));
+            submission.setStdout(request.stdout());
+            submission.setStderr(request.stderr());
+            submission.setCompileOutput(request.compileOutput());
+            submission.setExecutionTime(trimToNull(request.executionTime()));
+            submission.setMemoryUsageKb(request.memoryUsageKb());
+        }
+
         submission = submissionRepository.save(submission);
 
-        InterviewSubmissionDto dto = toSubmissionDto(submission);
-        runAfterCommit(() -> realtimeService.broadcastSubmissionCreated(sessionId, dto));
+        InterviewSubmission saved = submission;
+        runAfterCommit(() -> realtimeService.broadcastSubmissionCreated(
+            sessionId,
+            role -> toSubmissionDto(saved, role)
+        ));
+
+        return toSubmissionDto(saved, participant.getRole());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InterviewChatMessageDto> listChatMessages(UUID sessionId, UUID actorId) {
+        requireParticipant(sessionId, actorId);
+        return chatMessageRepository.findAllBySessionIdWithSender(sessionId).stream()
+            .map(this::toChatDto)
+            .toList();
+    }
+
+    @Transactional
+    public InterviewChatMessageDto sendChatMessage(UUID sessionId, UUID actorId, InterviewChatRequest request) {
+        InterviewParticipant participant = requireParticipant(sessionId, actorId);
+        InterviewSession session = participant.getSession();
+        if (isTerminal(session.getStatus())) {
+            throw new BadRequestException("Cannot send chat messages after interview session has ended");
+        }
+
+        InterviewChatMessage msg = new InterviewChatMessage();
+        msg.setSession(session);
+        msg.setSender(participant.getUser());
+        msg.setContent(request.content().trim());
+        msg = chatMessageRepository.save(msg);
+
+        InterviewChatMessageDto dto = toChatDto(msg);
+        runAfterCommit(() -> realtimeService.broadcastChatMessage(sessionId, dto));
         return dto;
+    }
+
+    @Transactional(readOnly = true)
+    public RtcConfigResponse getRtcConfig(UUID sessionId, UUID actorId) {
+        requireParticipant(sessionId, actorId);
+        return realtimeService.buildRtcConfig();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CallParticipantDto> getCallParticipants(UUID sessionId, UUID actorId) {
+        requireParticipant(sessionId, actorId);
+        return realtimeService.getCallParticipants(sessionId);
     }
 
     @Transactional(readOnly = true)
@@ -473,6 +908,32 @@ public class InterviewService {
     }
 
     @Transactional
+    public EvaluationRubricDto updateEvaluation(
+        UUID sessionId,
+        UUID actorId,
+        EvaluationRubricRequest request
+    ) {
+        InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
+        InterviewSession session = interviewer.getSession();
+        applyRubricFields(
+            session,
+            request.problemSolvingScore(),
+            request.codeCorrectnessScore(),
+            request.codeQualityScore(),
+            request.complexityScore(),
+            request.communicationScore(),
+            request.testingDebuggingScore(),
+            request.technicalUnderstandingScore(),
+            request.overallScore(),
+            request.recommendation(),
+            request.feedbackText(),
+            request.summaryText()
+        );
+        session = sessionRepository.save(session);
+        return toRubricDto(session);
+    }
+
+    @Transactional
     public InterviewReportDto endSession(UUID sessionId, UUID actorId, EndInterviewRequest request) {
         InterviewParticipant interviewer = requireInterviewer(sessionId, actorId);
         InterviewSession session = interviewer.getSession();
@@ -483,41 +944,33 @@ public class InterviewService {
         session.setTimerStartedAt(null);
         session.setTimerStatus(TimerStatus.ENDED);
         session.setStatus(InterviewStatus.COMPLETED);
+        session.setPausedAt(null);
         if (session.getEndedAt() == null) {
             session.setEndedAt(now);
         }
 
         if (request != null) {
-            if (request.recommendation() != null) {
-                session.setRecommendation(request.recommendation());
-            } else if (session.getRecommendation() == null) {
-                session.setRecommendation(InterviewRecommendation.PENDING);
-            }
-            if (request.overallScore() != null) {
-                session.setOverallScore(request.overallScore());
-            }
-            if (request.summaryText() != null) {
-                session.setSummaryText(trimToNull(request.summaryText()));
-            }
-        } else if (session.getRecommendation() == null) {
+            applyRubricFields(
+                session,
+                request.problemSolvingScore(),
+                request.codeCorrectnessScore(),
+                request.codeQualityScore(),
+                request.complexityScore(),
+                request.communicationScore(),
+                request.testingDebuggingScore(),
+                request.technicalUnderstandingScore(),
+                request.overallScore(),
+                request.recommendation(),
+                request.feedbackText(),
+                request.summaryText()
+            );
+        }
+        if (session.getRecommendation() == null) {
             session.setRecommendation(InterviewRecommendation.PENDING);
         }
 
         session = sessionRepository.save(session);
-
-        // Downgrade candidate permissions on the backing project to read-only VIEWER
-        List<InterviewParticipant> participants = participantRepository.findAllBySessionIdWithUser(sessionId);
-        for (InterviewParticipant participant : participants) {
-            if (participant.getRole() == InterviewRole.CANDIDATE) {
-                projectMemberRepository.findByProjectIdAndUserId(
-                    session.getProject().getId(),
-                    participant.getUser().getId()
-                ).ifPresent(pm -> {
-                    pm.setRole(ProjectRole.VIEWER);
-                    projectMemberRepository.save(pm);
-                });
-            }
-        }
+        syncCandidateProjectRoles(session, ProjectRole.VIEWER);
 
         Instant endedAt = session.getEndedAt();
         runAfterCommit(() -> realtimeService.broadcastSessionEnded(sessionId, endedAt));
@@ -529,6 +982,96 @@ public class InterviewService {
     public InterviewReportDto getSummaryReport(UUID sessionId, UUID actorId) {
         InterviewParticipant participant = requireParticipant(sessionId, actorId);
         return buildReportDto(participant.getSession(), participant.getRole());
+    }
+
+    private void applyRubricFields(
+        InterviewSession session,
+        Integer problemSolvingScore,
+        Integer codeCorrectnessScore,
+        Integer codeQualityScore,
+        Integer complexityScore,
+        Integer communicationScore,
+        Integer testingDebuggingScore,
+        Integer technicalUnderstandingScore,
+        Integer overallScore,
+        InterviewRecommendation recommendation,
+        String feedbackText,
+        String summaryText
+    ) {
+        if (problemSolvingScore != null) session.setProblemSolvingScore(problemSolvingScore);
+        if (codeCorrectnessScore != null) session.setCodeCorrectnessScore(codeCorrectnessScore);
+        if (codeQualityScore != null) session.setCodeQualityScore(codeQualityScore);
+        if (complexityScore != null) session.setComplexityScore(complexityScore);
+        if (communicationScore != null) session.setCommunicationScore(communicationScore);
+        if (testingDebuggingScore != null) session.setTestingDebuggingScore(testingDebuggingScore);
+        if (technicalUnderstandingScore != null) session.setTechnicalUnderstandingScore(technicalUnderstandingScore);
+        if (recommendation != null) session.setRecommendation(recommendation);
+        if (feedbackText != null) session.setFeedbackText(trimToNull(feedbackText));
+        if (summaryText != null) session.setSummaryText(trimToNull(summaryText));
+
+        if (overallScore != null) {
+            session.setOverallScore(overallScore);
+        } else {
+            List<Integer> scores = Stream.of(
+                session.getProblemSolvingScore(),
+                session.getCodeCorrectnessScore(),
+                session.getCodeQualityScore(),
+                session.getComplexityScore(),
+                session.getCommunicationScore(),
+                session.getTestingDebuggingScore(),
+                session.getTechnicalUnderstandingScore()
+            ).filter(Objects::nonNull).toList();
+            if (!scores.isEmpty() && session.getOverallScore() == null) {
+                int avg = (int) Math.round(scores.stream().mapToInt(Integer::intValue).average().orElse(0.0));
+                session.setOverallScore(Math.max(1, Math.min(10, avg)));
+            }
+        }
+    }
+
+    private List<InterviewTestCase> saveTestCaseList(
+        InterviewSession session,
+        List<InterviewTestCaseRequest> requests
+    ) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+        List<InterviewTestCase> items = new ArrayList<>();
+        for (int i = 0; i < requests.size(); i++) {
+            InterviewTestCaseRequest req = requests.get(i);
+            InterviewTestCase tc = new InterviewTestCase();
+            tc.setSession(session);
+            tc.setTitle(req.title().trim());
+            tc.setInput(req.input());
+            tc.setExpectedOutput(req.expectedOutput());
+            tc.setHidden(req.hidden());
+            tc.setOrderIndex(i);
+            items.add(tc);
+        }
+        return testCaseRepository.saveAll(items);
+    }
+
+    private void validateAllowedLanguage(InterviewSession session, String normalizedLang) {
+        List<String> allowed = parseAllowedLanguages(session.getAllowedLanguages());
+        if (!allowed.isEmpty() && !allowed.contains(normalizedLang)) {
+            throw new BadRequestException(
+                "Language '" + normalizedLang + "' is not enabled for this interview. Allowed: " + String.join(", ", allowed)
+            );
+        }
+    }
+
+    private void syncCandidateProjectRoles(InterviewSession session, ProjectRole role) {
+        List<InterviewParticipant> participants = participantRepository.findAllBySessionIdWithUser(session.getId());
+        for (InterviewParticipant participant : participants) {
+            if (participant.getRole() == InterviewRole.CANDIDATE) {
+                projectMemberRepository.findByProjectIdAndUserId(
+                    session.getProject().getId(),
+                    participant.getUser().getId()
+                ).ifPresent(pm -> {
+                    pm.setRole(role);
+                    projectMemberRepository.save(pm);
+                });
+            }
+        }
     }
 
     private InterviewParticipant requireParticipant(UUID sessionId, UUID userId) {
@@ -561,7 +1104,7 @@ public class InterviewService {
         List<InterviewSubmissionDto> submissions = submissionRepository
             .findAllBySessionIdWithUser(session.getId())
             .stream()
-            .map(this::toSubmissionDto)
+            .map(sub -> toSubmissionDto(sub, viewerRole))
             .toList();
 
         List<InterviewInvitationDto> invitations = isInterviewer
@@ -575,6 +1118,18 @@ public class InterviewService {
                 .map(this::toNoteDto)
                 .toList()
             : List.of();
+
+        List<InterviewTestCaseDto> testCases = testCaseRepository
+            .findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(session.getId())
+            .stream()
+            .map(tc -> assessmentService.toTestCaseDto(tc, viewerRole))
+            .toList();
+
+        List<InterviewChatMessageDto> chatMessages = chatMessageRepository
+            .findAllBySessionIdWithSender(session.getId())
+            .stream()
+            .map(this::toChatDto)
+            .toList();
 
         return new InterviewDetailDto(
             session.getId(),
@@ -600,7 +1155,20 @@ public class InterviewService {
             notes,
             session.getStartedAt(),
             session.getEndedAt(),
-            session.getCreatedAt()
+            session.getCreatedAt(),
+            session.getDescription(),
+            session.getDifficulty(),
+            parseAllowedLanguages(session.getAllowedLanguages()),
+            session.getScheduledAt(),
+            session.getPausedAt(),
+            session.getCancelledAt(),
+            session.getCancelReason(),
+            session.isAllowCandidateAi(),
+            session.getExecutionTimeLimitMs(),
+            session.getMemoryLimitKb(),
+            isInterviewer ? toRubricDto(session) : null,
+            testCases,
+            chatMessages
         );
     }
 
@@ -621,7 +1189,7 @@ public class InterviewService {
         List<InterviewSubmissionDto> submissions = submissionRepository
             .findAllBySessionIdWithUser(session.getId())
             .stream()
-            .map(this::toSubmissionDto)
+            .map(sub -> toSubmissionDto(sub, viewerRole))
             .toList();
 
         List<InterviewNoteDto> notes = isInterviewer
@@ -629,6 +1197,12 @@ public class InterviewService {
                 .map(this::toNoteDto)
                 .toList()
             : List.of();
+
+        List<InterviewTestCaseDto> testCases = testCaseRepository
+            .findAllBySessionIdOrderByOrderIndexAscCreatedAtAsc(session.getId())
+            .stream()
+            .map(tc -> assessmentService.toTestCaseDto(tc, viewerRole))
+            .toList();
 
         return new InterviewReportDto(
             session.getId(),
@@ -649,7 +1223,32 @@ public class InterviewService {
             notes,
             session.getStartedAt(),
             session.getEndedAt(),
-            session.getCreatedAt()
+            session.getCreatedAt(),
+            session.getDescription(),
+            session.getDifficulty(),
+            parseAllowedLanguages(session.getAllowedLanguages()),
+            session.getScheduledAt(),
+            session.getCancelledAt(),
+            session.getCancelReason(),
+            session.isAllowCandidateAi(),
+            isInterviewer ? toRubricDto(session) : null,
+            testCases
+        );
+    }
+
+    private EvaluationRubricDto toRubricDto(InterviewSession session) {
+        return new EvaluationRubricDto(
+            session.getProblemSolvingScore(),
+            session.getCodeCorrectnessScore(),
+            session.getCodeQualityScore(),
+            session.getComplexityScore(),
+            session.getCommunicationScore(),
+            session.getTestingDebuggingScore(),
+            session.getTechnicalUnderstandingScore(),
+            session.getOverallScore(),
+            session.getRecommendation(),
+            session.getFeedbackText(),
+            session.getSummaryText()
         );
     }
 
@@ -659,8 +1258,8 @@ public class InterviewService {
             .orElse(null);
         if (existing == null) {
             projectMemberRepository.save(new ProjectMember(project, user, role));
-        } else if (existing.getRole() == ProjectRole.VIEWER && role == ProjectRole.EDITOR) {
-            existing.setRole(ProjectRole.EDITOR);
+        } else if (existing.getRole() != role) {
+            existing.setRole(role);
             projectMemberRepository.save(existing);
         }
     }
@@ -671,6 +1270,10 @@ public class InterviewService {
             return (int) Math.max(0, session.getRemainingSecondsSnapshot() - elapsed);
         }
         return Math.max(0, session.getRemainingSecondsSnapshot());
+    }
+
+    private boolean isTerminal(InterviewStatus status) {
+        return status == InterviewStatus.COMPLETED || status == InterviewStatus.CANCELLED;
     }
 
     private InterviewParticipantDto toParticipantDto(InterviewParticipant p, boolean online) {
@@ -696,7 +1299,11 @@ public class InterviewService {
         );
     }
 
-    private InterviewSubmissionDto toSubmissionDto(InterviewSubmission sub) {
+    private InterviewSubmissionDto toSubmissionDto(InterviewSubmission sub, InterviewRole viewerRole) {
+        List<InterviewTestCaseResultDto> testResults = assessmentService.deserializeResults(
+            sub.getTestResultsJson(),
+            viewerRole
+        );
         return new InterviewSubmissionDto(
             sub.getId(),
             sub.getSubmittedBy().getId(),
@@ -713,7 +1320,11 @@ public class InterviewService {
             sub.getExecutionTime(),
             sub.getMemoryUsageKb(),
             sub.getElapsedSeconds(),
-            sub.getSubmittedAt()
+            sub.getSubmittedAt(),
+            sub.getPassedTests(),
+            sub.getTotalTests(),
+            sub.getExecutionTimeMs(),
+            testResults
         );
     }
 
@@ -727,6 +1338,18 @@ public class InterviewService {
             note.getContent(),
             note.getCreatedAt(),
             note.getUpdatedAt()
+        );
+    }
+
+    private InterviewChatMessageDto toChatDto(InterviewChatMessage msg) {
+        return new InterviewChatMessageDto(
+            msg.getId(),
+            msg.getSession().getId(),
+            msg.getSender().getId(),
+            msg.getSender().getUsername(),
+            msg.getSender().getFullName(),
+            msg.getContent(),
+            msg.getCreatedAt()
         );
     }
 
@@ -765,6 +1388,32 @@ public class InterviewService {
         byte[] bytes = new byte[24];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private List<String> normalizeAllowedLanguages(List<String> requested, String defaultLang) {
+        List<String> source = (requested == null || requested.isEmpty())
+            ? DEFAULT_ALLOWED_LANGUAGES
+            : requested;
+        List<String> result = new ArrayList<>();
+        result.add(defaultLang);
+        for (String item : source) {
+            String norm = normalizeLanguage(item);
+            if (!result.contains(norm)) {
+                result.add(norm);
+            }
+        }
+        return result;
+    }
+
+    private List<String> parseAllowedLanguages(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return DEFAULT_ALLOWED_LANGUAGES;
+        }
+        return Arrays.stream(csv.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isBlank())
+            .distinct()
+            .toList();
     }
 
     private static String normalizeLanguage(String lang) {

@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Briefcase, X } from 'lucide-react';
+import { Briefcase, Plus, Trash2, X } from 'lucide-react';
 import { createInterview, extractApiError } from '../../lib/api';
-import type { InterviewDetail } from '../../types/api';
+import type {
+  InterviewDetail,
+  InterviewDifficulty,
+  InterviewTestCaseInput,
+} from '../../types/api';
 import { Button } from '../ui/Button';
 
 interface CreateInterviewModalProps {
@@ -10,20 +14,80 @@ interface CreateInterviewModalProps {
   onCreated: (detail: InterviewDetail) => void;
 }
 
+const ALL_LANGUAGES = [
+  { id: 'java', label: 'Java' },
+  { id: 'python', label: 'Python' },
+  { id: 'cpp', label: 'C++' },
+  { id: 'c', label: 'C' },
+  { id: 'javascript', label: 'JavaScript' },
+  { id: 'typescript', label: 'TypeScript' },
+];
+
 export function CreateInterviewModal({ open, onClose, onCreated }: CreateInterviewModalProps) {
   const [title, setTitle] = useState('Full-Stack Technical Screen');
+  const [description, setDescription] = useState('');
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty>('MEDIUM');
   const [problemTitle, setProblemTitle] = useState('Two Sum & Edge Cases');
   const [problemDescription, setProblemDescription] = useState(
     'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.\n\nConstraints:\n- Assume each input has exactly one solution.\n- Aim for O(n) time complexity.',
   );
   const [defaultLanguage, setDefaultLanguage] = useState('java');
+  const [allowedLanguages, setAllowedLanguages] = useState<string[]>([
+    'java',
+    'python',
+    'cpp',
+    'c',
+    'javascript',
+    'typescript',
+  ]);
   const [durationMinutes, setDurationMinutes] = useState(45);
   const [invitedEmail, setInvitedEmail] = useState('');
   const [starterCode, setStarterCode] = useState('');
+  const [startImmediately, setStartImmediately] = useState(true);
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [allowCandidateAi, setAllowCandidateAi] = useState(false);
+  const [executionTimeoutSeconds, setExecutionTimeoutSeconds] = useState(5);
+  const [memoryLimitMb, setMemoryLimitMb] = useState(256);
+  const [testCases, setTestCases] = useState<InterviewTestCaseInput[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const toggleAllowedLanguage = (lang: string) => {
+    setAllowedLanguages((prev) => {
+      if (prev.includes(lang)) {
+        if (prev.length === 1 || lang === defaultLanguage) return prev;
+        return prev.filter((item) => item !== lang);
+      }
+      return [...prev, lang];
+    });
+  };
+
+  const handleDefaultLangChange = (lang: string) => {
+    setDefaultLanguage(lang);
+    setAllowedLanguages((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
+  };
+
+  const addTestCaseRow = (hidden: boolean) => {
+    setTestCases((prev) => [
+      ...prev,
+      {
+        title: `${hidden ? 'Hidden' : 'Public'} Case #${prev.length + 1}`,
+        input: '',
+        expectedOutput: '',
+        hidden,
+      },
+    ]);
+  };
+
+  const updateTestCaseRow = (idx: number, patch: Partial<InterviewTestCaseInput>) => {
+    setTestCases((prev) => prev.map((tc, i) => (i === idx ? { ...tc, ...patch } : tc)));
+  };
+
+  const removeTestCaseRow = (idx: number) => {
+    setTestCases((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,17 +95,31 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
       setError('Session title, problem title, and problem description are required.');
       return;
     }
+    if (!startImmediately && !scheduledFor) {
+      setError('Please select a scheduled date/time or choose "Start Immediately".');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
+      const cleanedTests = testCases.filter((tc) => tc.title.trim() && tc.expectedOutput !== undefined);
       const detail = await createInterview({
         title: title.trim(),
+        description: description.trim() || undefined,
+        difficulty,
         problemTitle: problemTitle.trim(),
         problemDescription: problemDescription.trim(),
         defaultLanguage,
+        allowedLanguages,
         durationMinutes,
         invitedEmail: invitedEmail.trim() || undefined,
         starterCode: starterCode.trim() ? starterCode : undefined,
+        startImmediately,
+        scheduledAt: !startImmediately && scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
+        allowCandidateAi,
+        executionTimeLimitMs: executionTimeoutSeconds * 1000,
+        memoryLimitKb: memoryLimitMb * 1024,
+        testCases: cleanedTests.length > 0 ? cleanedTests : undefined,
       });
       onCreated(detail);
       onClose();
@@ -59,7 +137,7 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
       aria-label="Create Technical Interview Room"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Briefcase className="h-4 w-4 text-indigo-400" />
@@ -77,23 +155,55 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 p-5 text-xs">
+        <form onSubmit={handleSubmit} className="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs">
           {error && (
             <div role="alert" className="rounded-md border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-rose-200">
               {error}
             </div>
           )}
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label htmlFor="interview-title" className="mb-1 block font-medium text-slate-300">
+                Session Title
+              </label>
+              <input
+                id="interview-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="interview-difficulty" className="mb-1 block font-medium text-slate-300">
+                Difficulty
+              </label>
+              <select
+                id="interview-difficulty"
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
+                className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="EASY">Easy</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HARD">Hard</option>
+              </select>
+            </div>
+          </div>
+
           <div>
-            <label htmlFor="interview-title" className="mb-1 block font-medium text-slate-300">
-              Session Title
+            <label htmlFor="interview-desc" className="mb-1 block font-medium text-slate-300">
+              Session Context / Notes (Optional)
             </label>
             <input
-              id="interview-title"
+              id="interview-desc"
               type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Backend SWE II — Algorithms & Clean Coding"
+              className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
@@ -105,15 +215,14 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
               <select
                 id="interview-language"
                 value={defaultLanguage}
-                onChange={(e) => setDefaultLanguage(e.target.value)}
+                onChange={(e) => handleDefaultLangChange(e.target.value)}
                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-indigo-500 focus:outline-none"
               >
-                <option value="java">Java</option>
-                <option value="python">Python</option>
-                <option value="cpp">C++</option>
-                <option value="c">C</option>
-                <option value="javascript">JavaScript</option>
-                <option value="typescript">TypeScript</option>
+                {ALL_LANGUAGES.map((lang) => (
+                  <option key={lang.id} value={lang.id}>
+                    {lang.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -143,6 +252,96 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
                 onChange={(e) => setInvitedEmail(e.target.value)}
                 placeholder="Open invite if blank"
                 className="w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="mb-1.5 block font-medium text-slate-300">Allowed Languages</span>
+            <div className="flex flex-wrap gap-1.5">
+              {ALL_LANGUAGES.map((lang) => {
+                const active = allowedLanguages.includes(lang.id);
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    onClick={() => toggleAllowedLanguage(lang.id)}
+                    className={`rounded border px-2 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-200'
+                        : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-800 bg-slate-950/70 p-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={startImmediately}
+                onChange={(e) => setStartImmediately(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+              />
+              Start timer immediately
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={allowCandidateAi}
+                onChange={(e) => setAllowCandidateAi(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+              />
+              Allow Candidate AI Assistant (restricted if off)
+            </label>
+
+            {!startImmediately && (
+              <div className="sm:col-span-2">
+                <label htmlFor="interview-scheduled-for" className="mb-1 block text-[11px] font-medium text-slate-400">
+                  Scheduled Start Time
+                </label>
+                <input
+                  id="interview-scheduled-for"
+                  type="datetime-local"
+                  value={scheduledFor}
+                  onChange={(e) => setScheduledFor(e.target.value)}
+                  className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-1.5 text-slate-100 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="interview-exec-timeout" className="mb-1 block text-[11px] font-medium text-slate-400">
+                Execution Time Limit (seconds)
+              </label>
+              <input
+                id="interview-exec-timeout"
+                type="number"
+                min={1}
+                max={30}
+                value={executionTimeoutSeconds}
+                onChange={(e) => setExecutionTimeoutSeconds(Number(e.target.value) || 5)}
+                className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-100 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="interview-mem-limit" className="mb-1 block text-[11px] font-medium text-slate-400">
+                Memory Limit (MB)
+              </label>
+              <input
+                id="interview-mem-limit"
+                type="number"
+                min={32}
+                max={1024}
+                value={memoryLimitMb}
+                onChange={(e) => setMemoryLimitMb(Number(e.target.value) || 256)}
+                className="w-full rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-100 focus:border-indigo-500 focus:outline-none"
               />
             </div>
           </div>
@@ -187,12 +386,93 @@ export function CreateInterviewModal({ open, onClose, onCreated }: CreateIntervi
             />
           </div>
 
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-slate-200">
+                Coding Test Cases ({testCases.length})
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => addTestCaseRow(false)}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  <Plus className="h-3 w-3" /> Public Case
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addTestCaseRow(true)}
+                  className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200 hover:bg-amber-500/20"
+                >
+                  <Plus className="h-3 w-3" /> Hidden Case
+                </button>
+              </div>
+            </div>
+
+            {testCases.length === 0 ? (
+              <p className="text-[11px] text-slate-500">
+                Optional: add public/hidden stdin &amp; expected stdout test cases for automatic grading. You can also manage them inside the room.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {testCases.map((tc, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-2 rounded border border-slate-800 bg-slate-900/90 p-2.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={tc.title}
+                        onChange={(e) => updateTestCaseRow(idx, { title: e.target.value })}
+                        placeholder="Case title"
+                        className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
+                      />
+                      <label className="flex items-center gap-1 text-[11px] text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(tc.hidden)}
+                          onChange={(e) => updateTestCaseRow(idx, { hidden: e.target.checked })}
+                        />
+                        Hidden
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => removeTestCaseRow(idx)}
+                        aria-label="Remove test case"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <textarea
+                        rows={2}
+                        value={tc.input ?? ''}
+                        onChange={(e) => updateTestCaseRow(idx, { input: e.target.value })}
+                        placeholder="stdin (optional)"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-100"
+                      />
+                      <textarea
+                        rows={2}
+                        value={tc.expectedOutput}
+                        onChange={(e) => updateTestCaseRow(idx, { expectedOutput: e.target.value })}
+                        placeholder="Expected stdout"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-100"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" size="sm" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" size="sm" loading={submitting}>
-              Launch Interview Room
+              {startImmediately ? 'Launch Interview Room' : 'Schedule Interview'}
             </Button>
           </div>
         </form>

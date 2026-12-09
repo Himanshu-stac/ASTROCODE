@@ -25,7 +25,12 @@ import {
   Users,
 } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
-import { extractApiError, fetchInterviews, joinInterview } from '../lib/api';
+import {
+  extractApiError,
+  fetchInterviews,
+  fetchInterviewSummary,
+  joinInterview,
+} from '../lib/api';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import {
@@ -62,11 +67,21 @@ const CreateInterviewModal = lazy(() =>
     default: m.CreateInterviewModal,
   })),
 );
+const InterviewSummaryModal = lazy(() =>
+  import('../components/interview/InterviewSummaryModal').then((m) => ({
+    default: m.InterviewSummaryModal,
+  })),
+);
 import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useRoomStore } from '../store/useRoomStore';
-import type { InterviewSummaryListItem, ProjectSummary } from '../types/api';
+import type {
+  InterviewReport,
+  InterviewStatus,
+  InterviewSummaryListItem,
+  ProjectSummary,
+} from '../types/api';
 
 type DashboardTab = 'overview' | 'projects' | 'rooms' | 'interviews' | 'profile' | 'settings';
 
@@ -131,8 +146,10 @@ export function DashboardPage() {
   const [createInterviewOpen, setCreateInterviewOpen] = useState(false);
   const [interviews, setInterviews] = useState<InterviewSummaryListItem[]>([]);
   const [interviewsLoading, setInterviewsLoading] = useState(false);
+  const [interviewStatusFilter, setInterviewStatusFilter] = useState<'ALL' | InterviewStatus>('ALL');
   const [interviewJoinInput, setInterviewJoinInput] = useState('');
   const [interviewJoinError, setInterviewJoinError] = useState<string | null>(null);
+  const [selectedInterviewReport, setSelectedInterviewReport] = useState<InterviewReport | null>(null);
   const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [joinRoomModalOpen, setJoinRoomModalOpen] = useState(false);
   const [roomProject, setRoomProject] = useState<ProjectSummary | null>(null);
@@ -739,64 +756,125 @@ export function DashboardPage() {
                   )}
                 </form>
 
-                {interviews.length === 0 ? (
-                  <Card className="p-6 text-center text-xs text-content-secondary">
-                    <p>
-                      No interview sessions yet. Click &ldquo;Create Interview&rdquo; to host one or
-                      join with a candidate code/link above.
-                    </p>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {interviews.map((session) => (
-                      <Card key={session.id} className="flex flex-col justify-between">
-                        <CardHeader className="pb-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <CardTitle className="truncate text-sm">{session.title}</CardTitle>
-                              <CardDescription className="truncate text-xs">
-                                {session.problemTitle} &bull; {session.defaultLanguage.toUpperCase()}
-                              </CardDescription>
-                            </div>
-                            <Badge variant={session.status === 'ACTIVE' ? 'success' : 'default'}>
-                              {session.status}
-                            </Badge>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-1.5 text-xs text-content-secondary">
-                          <div className="flex items-center justify-between">
-                            <span>Room Code</span>
-                            <span className="font-mono text-content-primary">{session.roomCode}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span>Your Role</span>
-                            <span className="font-medium text-content-primary">
-                              {session.currentUserRole}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span>Participants / Submissions</span>
-                            <span>
-                              {session.participantCount} / {session.submissionCount}
-                            </span>
-                          </div>
-                        </CardContent>
-                        <CardFooter className="pt-2">
-                          <Button
-                            size="sm"
-                            leftIcon={<Briefcase className="h-3.5 w-3.5" />}
-                            onClick={() => navigate(`/interviews/${session.id}`)}
-                          >
-                            Open Interview
-                          </Button>
-                          <span className="text-[11px] text-content-muted">
-                            {formatRelativeTime(session.createdAt)}
-                          </span>
-                        </CardFooter>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['ALL', 'ACTIVE', 'SCHEDULED', 'PAUSED', 'COMPLETED', 'CANCELLED'] as const).map(
+                    (st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setInterviewStatusFilter(st)}
+                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                          interviewStatusFilter === st
+                            ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-300'
+                            : 'border-border-subtle bg-surface text-content-secondary hover:text-content-primary'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                {(() => {
+                  const filteredInterviews =
+                    interviewStatusFilter === 'ALL'
+                      ? interviews
+                      : interviews.filter((s) => s.status === interviewStatusFilter);
+                  if (filteredInterviews.length === 0) {
+                    return (
+                      <Card className="p-6 text-center text-xs text-content-secondary">
+                        <p>
+                          {interviews.length === 0
+                            ? 'No interview sessions yet. Click "Create Interview" to host one or join with a candidate code/link above.'
+                            : `No ${interviewStatusFilter.toLowerCase()} interview sessions found.`}
+                        </p>
                       </Card>
-                    ))}
-                  </div>
-                )}
+                    );
+                  }
+                  return (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {filteredInterviews.map((session) => (
+                        <Card key={session.id} className="flex flex-col justify-between">
+                          <CardHeader className="pb-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <CardTitle className="truncate text-sm">{session.title}</CardTitle>
+                                <CardDescription className="truncate text-xs">
+                                  {session.problemTitle} &bull; {session.defaultLanguage.toUpperCase()}
+                                  {session.difficulty ? ` • ${session.difficulty}` : ''}
+                                </CardDescription>
+                              </div>
+                              <Badge
+                                variant={
+                                  session.status === 'ACTIVE'
+                                    ? 'success'
+                                    : session.status === 'PAUSED' || session.status === 'SCHEDULED'
+                                      ? 'warning'
+                                      : 'default'
+                                }
+                              >
+                                {session.status}
+                              </Badge>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="space-y-1.5 text-xs text-content-secondary">
+                            <div className="flex items-center justify-between">
+                              <span>Room Code</span>
+                              <span className="font-mono text-content-primary">{session.roomCode}</span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span>Your Role</span>
+                              <span className="font-medium text-content-primary">
+                                {session.currentUserRole}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                              <span>Participants / Submissions</span>
+                              <span>
+                                {session.participantCount} / {session.submissionCount}
+                              </span>
+                            </div>
+                            {session.scheduledAt && (
+                              <div className="flex items-center justify-between text-cyan-300">
+                                <span>Scheduled</span>
+                                <span>{new Date(session.scheduledAt).toLocaleString()}</span>
+                              </div>
+                            )}
+                          </CardContent>
+                          <CardFooter className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                leftIcon={<Briefcase className="h-3.5 w-3.5" />}
+                                onClick={() => navigate(`/interviews/${session.id}`)}
+                              >
+                                Open Interview
+                              </Button>
+                              {(session.status === 'COMPLETED' || session.status === 'CANCELLED') && (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    void fetchInterviewSummary(session.id)
+                                      .then(setSelectedInterviewReport)
+                                      .catch((err) =>
+                                        setInterviewJoinError(extractApiError(err).message),
+                                      );
+                                  }}
+                                >
+                                  View Report
+                                </Button>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-content-muted">
+                              {formatRelativeTime(session.createdAt)}
+                            </span>
+                          </CardFooter>
+                        </Card>
+                      ))}
+                    </div>
+                  );
+                })()}
               </section>
             )}
 
@@ -1037,6 +1115,15 @@ export function DashboardPage() {
               loadInterviews();
               navigate(`/interviews/${detail.id}`);
             }}
+          />
+        </Suspense>
+      )}
+
+      {selectedInterviewReport && (
+        <Suspense fallback={null}>
+          <InterviewSummaryModal
+            report={selectedInterviewReport}
+            onClose={() => setSelectedInterviewReport(null)}
           />
         </Suspense>
       )}

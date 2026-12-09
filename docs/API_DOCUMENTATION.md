@@ -192,25 +192,41 @@ Lists active call participants in the room (`userId`, `username`, `fullName`, `a
 ## Phase 12 Endpoints & WebSocket Channel (Collaborative Technical Interviews)
 
 ### `GET /api/interviews`, `POST /api/interviews`, & `GET /api/interviews/{sessionId}`
-Lists sessions for the authenticated participant, creates a new interview workspace + starter solution file + initial invitation (`INTERVIEWER`), or loads session details (notes, invitations, and evaluation fields omitted when `currentUserRole == CANDIDATE`).
+Lists sessions for the authenticated participant (with difficulty, scheduled time, allowed languages, and candidate AI flag), creates a new interview workspace + starter solution file + optional test cases (`public`/`hidden`) + initial invitation (`INTERVIEWER`), or loads session details (private notes, invitations, rubric evaluation, and hidden test case inputs/expected outputs are redacted/omitted when `currentUserRole == CANDIDATE`).
 
-### `POST /api/interviews/join` & `POST /api/interviews/{sessionId}/invitations`
-Lets a candidate claim an invitation `token` or `roomCode` (`POST /api/interviews/join`) or lets an interviewer generate additional invitations (`403 Forbidden` for `CANDIDATE`).
+### `POST /api/interviews/join`, `GET/POST /api/interviews/{sessionId}/invitations`, & `DELETE /api/interviews/{sessionId}/invitations/{invitationId}`
+Lets a candidate claim an invitation `token` or `roomCode` (`POST /api/interviews/join`) or lets an interviewer list, issue, and revoke invitations (`403 Forbidden` for `CANDIDATE`).
+
+### `POST /api/interviews/{sessionId}/lifecycle` & `PATCH /api/interviews/{sessionId}/settings`
+Interviewer-only endpoints (`403 Forbidden` for `CANDIDATE`) to manage validated session lifecycle transitions (`START`, `PAUSE`, `RESUME`, `CANCEL`, `RESCHEDULE`) and live session settings (`difficulty`, `allowedLanguages`, `allowCandidateAi`, `executionTimeLimitMs`, `memoryLimitKb`), synchronizing candidate backing-project permissions (`EDITOR` vs read-only `VIEWER`) and broadcasting `INTERVIEW_LIFECYCLE_UPDATED` / `INTERVIEW_SETTINGS_UPDATED` over WebSocket.
 
 ### `PUT /api/interviews/{sessionId}/problem` & `POST /api/interviews/{sessionId}/timer`
 Interviewer-only endpoints (`403 Forbidden` for `CANDIDATE`) to update the problem statement/language and control the countdown timer (`START`, `PAUSE`, `RESET`, `ADD_TIME`), broadcasting live updates via `/ws/interviews/{sessionId}`.
 
-### `POST /api/interviews/{sessionId}/submit`
-Records a candidate/participant code submission snapshot with language, elapsed seconds, and optional OnlineCompiler.io execution results.
+### `PUT/POST /api/interviews/{sessionId}/test-cases`, `DELETE /api/interviews/{sessionId}/test-cases/{testCaseId}`, & `POST /api/interviews/{sessionId}/run-tests`
+Interviewer-only test case management (`public` & `hidden` cases with expected stdout) plus sandboxed test suite execution via **OnlineCompiler.io** (`/run-tests`), returning per-test verdicts (`Accepted`, `Wrong Answer`, `Compilation Error`, `Runtime Error`, `Time Limit Exceeded`, `Memory Limit Exceeded`), runtime/memory metrics, and strict redaction of hidden test inputs/expected/actual outputs for candidates.
 
-### `GET/POST/PUT/DELETE /api/interviews/{sessionId}/notes*`
-Strictly interviewer-only CRUD endpoints for confidential notes (`403 Forbidden` for `CANDIDATE` and non-participants).
+### `POST /api/interviews/{sessionId}/submit`
+Records a candidate/participant code submission snapshot with language, elapsed seconds, 3-second duplicate submission protection, and automatic test-suite grading when test cases are configured (hidden test details remain redacted for candidates).
+
+### `GET/POST /api/interviews/{sessionId}/chat`
+Persists and broadcasts real-time interview room chat messages (`INTERVIEW_CHAT_MESSAGE`) scoped strictly to authenticated session participants.
+
+### `GET /api/interviews/{sessionId}/rtc/config` & `GET /api/interviews/{sessionId}/rtc/participants`
+Returns STUN/TURN ICE server configuration and active WebRTC call participants for the interview room.
+
+### `GET/POST/PUT/DELETE /api/interviews/{sessionId}/notes*` & `PUT /api/interviews/{sessionId}/evaluation`
+Strictly interviewer-only endpoints (`403 Forbidden` for `CANDIDATE` and non-participants) for confidential notes and 7-category scoring rubric evaluation (`problemSolvingScore`, `codeCorrectnessScore`, `codeQualityScore`, `complexityScore`, `communicationScore`, `testingDebuggingScore`, `technicalUnderstandingScore`, `overallScore`, `recommendation`, `feedbackText`, `summaryText`).
+
+### `POST /api/interviews/{sessionId}/ai-evaluate` & `POST /api/interviews/{sessionId}/ai-assist`
+- `ai-evaluate`: Interviewer-only advisory Gemini evaluation (`CODE_QUALITY`, `COMPLEXITY_ANALYSIS`, `IMPROVEMENTS`, `PERFORMANCE_SUMMARY`, `FOLLOW_UP_QUESTIONS`) using `gemini-3.5-flash-lite` + existing circuit-breaker/quota controls; optionally saves output to private interviewer notes.
+- `ai-assist`: Participant AI assistant; strictly enforces `403 Forbidden` for `CANDIDATE` when `allowCandidateAi == false`.
 
 ### `POST /api/interviews/{sessionId}/end` & `GET /api/interviews/{sessionId}/summary`
-Ends the interview session (`INTERVIEWER` only, downgrading candidates to read-only `VIEWER` and persisting optional `recommendation`, `overallScore`, and `summaryText`) or retrieves the session summary (omitting private notes and evaluation fields for `CANDIDATE`).
+Ends the interview session (`INTERVIEWER` only, downgrading candidates to read-only `VIEWER`) or retrieves the downloadable/printable session report (omitting private notes, evaluation rubric, and hidden test case internals for `CANDIDATE`).
 
 ### `WS /ws/interviews/{sessionId}?token=<accessToken>`
-Authenticates participants and pushes real-time `INTERVIEW_PRESENCE`, `INTERVIEW_TIMER_UPDATED`, `INTERVIEW_PROBLEM_UPDATED`, `INTERVIEW_PARTICIPANT_JOINED`, `INTERVIEW_SUBMISSION_CREATED`, and `INTERVIEW_ENDED` frames.
+Authenticates participants and pushes real-time `INTERVIEW_PRESENCE`, `INTERVIEW_TIMER_UPDATED`, `INTERVIEW_LIFECYCLE_UPDATED`, `INTERVIEW_SETTINGS_UPDATED`, `INTERVIEW_PROBLEM_UPDATED`, `INTERVIEW_TEST_CASES_UPDATED`, `INTERVIEW_PARTICIPANT_JOINED`, `INTERVIEW_SUBMISSION_CREATED`, `INTERVIEW_CHAT_MESSAGE`, `INTERVIEW_ENDED`, and WebRTC signaling (`CALL_STATE`, `CALL_PEER_JOINED`, `CALL_PEER_LEFT`, `CALL_MEDIA_STATE`, `RTC_OFFER`, `RTC_ANSWER`, `RTC_ICE_CANDIDATE`) frames.
 
 ## Phase 11 Endpoints (Project Version History)
 

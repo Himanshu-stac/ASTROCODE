@@ -600,7 +600,8 @@ export interface RestoreVersionResponse {
   preRestoreSnapshot: VersionSummary | null;
 }
 
-export type InterviewStatus = 'SCHEDULED' | 'ACTIVE' | 'COMPLETED';
+export type InterviewStatus = 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
+export type InterviewDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
 export type InterviewRole = 'INTERVIEWER' | 'CANDIDATE';
 export type TimerStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'ENDED';
 export type InterviewRecommendation =
@@ -609,6 +610,83 @@ export type InterviewRecommendation =
   | 'LEAN_HIRE'
   | 'NO_HIRE'
   | 'PENDING';
+
+export interface InterviewTestCaseInput {
+  title: string;
+  input: string;
+  expectedOutput: string;
+  hidden: boolean;
+}
+
+export interface InterviewTestCase {
+  id: string;
+  title: string;
+  input: string | null;
+  expectedOutput: string | null;
+  hidden: boolean;
+  orderIndex: number;
+}
+
+export interface InterviewTestCaseResult {
+  testCaseId: string;
+  title: string;
+  hidden: boolean;
+  passed: boolean;
+  verdict: string;
+  input: string | null;
+  expectedOutput: string | null;
+  actualOutput: string | null;
+  stderr: string | null;
+  executionTimeMs: number | null;
+  memoryUsageKb: number | null;
+}
+
+export interface InterviewTestSuiteRun {
+  verdict: string;
+  passedTests: number;
+  totalTests: number;
+  executionTimeMs: number | null;
+  memoryUsageKb: number | null;
+  compileOutput: string | null;
+  stderr: string | null;
+  results: InterviewTestCaseResult[];
+}
+
+export interface EvaluationRubric {
+  problemSolvingScore: number | null;
+  codeCorrectnessScore: number | null;
+  codeQualityScore: number | null;
+  complexityScore: number | null;
+  communicationScore: number | null;
+  testingDebuggingScore: number | null;
+  technicalUnderstandingScore: number | null;
+  overallScore: number | null;
+  recommendation: InterviewRecommendation | null;
+  feedbackText: string | null;
+  summaryText: string | null;
+}
+
+export interface InterviewChatMessage {
+  id: string;
+  sessionId: string;
+  senderId: string;
+  senderUsername: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface InterviewAiAdvisorResponse {
+  advisory: boolean;
+  action: string;
+  provider: string;
+  model: string;
+  content: string;
+  savedNoteId: string | null;
+  latencyMs: number | null;
+  fallbackUsed: boolean;
+  totalTokens: number | null;
+}
 
 export interface InterviewParticipant {
   userId: string;
@@ -646,6 +724,10 @@ export interface InterviewSubmission {
   memoryUsageKb: number | null;
   elapsedSeconds: number;
   submittedAt: string;
+  passedTests?: number | null;
+  totalTests?: number | null;
+  executionTimeMs?: number | null;
+  testResults?: InterviewTestCaseResult[];
 }
 
 export interface InterviewNote {
@@ -675,6 +757,10 @@ export interface InterviewSummaryListItem {
   submissionCount: number;
   createdAt: string;
   endedAt: string | null;
+  difficulty?: InterviewDifficulty;
+  scheduledAt?: string | null;
+  allowedLanguages?: string[];
+  allowCandidateAi?: boolean;
 }
 
 export interface InterviewDetail {
@@ -702,6 +788,19 @@ export interface InterviewDetail {
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
+  description?: string | null;
+  difficulty?: InterviewDifficulty;
+  allowedLanguages?: string[];
+  scheduledAt?: string | null;
+  pausedAt?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  allowCandidateAi?: boolean;
+  executionTimeLimitMs?: number;
+  memoryLimitKb?: number;
+  evaluation?: EvaluationRubric | null;
+  testCases?: InterviewTestCase[];
+  chatMessages?: InterviewChatMessage[];
 }
 
 export interface InterviewReport {
@@ -724,6 +823,15 @@ export interface InterviewReport {
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
+  description?: string | null;
+  difficulty?: InterviewDifficulty;
+  allowedLanguages?: string[];
+  scheduledAt?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  allowCandidateAi?: boolean;
+  evaluation?: EvaluationRubric | null;
+  testCases?: InterviewTestCase[];
 }
 
 export interface CreateInterviewPayload {
@@ -734,6 +842,15 @@ export interface CreateInterviewPayload {
   starterCode?: string;
   durationMinutes?: number;
   invitedEmail?: string;
+  description?: string;
+  difficulty?: InterviewDifficulty;
+  allowedLanguages?: string[];
+  scheduledAt?: string;
+  startImmediately?: boolean;
+  allowCandidateAi?: boolean;
+  executionTimeLimitMs?: number;
+  memoryLimitKb?: number;
+  testCases?: InterviewTestCaseInput[];
 }
 
 export interface SubmitInterviewSolutionPayload {

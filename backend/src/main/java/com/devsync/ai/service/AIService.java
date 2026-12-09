@@ -279,6 +279,40 @@ public class AIService {
         }
     }
 
+    public LLMResponse generateAdvisoryCompletion(UUID userId, LLMRequest request) {
+        AppProperties.Ai cfg = appProperties.getAi();
+        String sig = hashRequestSignature(
+            null,
+            null,
+            request.actionType() != null ? request.actionType() : AIActionType.REVIEW_QUALITY,
+            request.prompt(),
+            request.selectedCode(),
+            request.compilationError()
+        );
+        try (AiQuotaManager.QuotaLease ignoredLease = quotaManager.acquire(userId, "adv:" + sig)) {
+            LLMProvider provider = resolveConfiguredProvider();
+            String primaryModel = resolvePrimaryModel(provider, cfg);
+            metricsRegistry.recordAttemptStarted();
+            try {
+                LLMResponse response = provider.generate(request);
+                metricsRegistry.recordSuccess(
+                    response.provider() + ":" + response.model(),
+                    response.latencyMs(),
+                    response.promptTokens(),
+                    response.completionTokens(),
+                    response.totalTokens()
+                );
+                return response;
+            } catch (AiProviderTimeoutException ex) {
+                metricsRegistry.recordFailure(provider.getName() + ":" + primaryModel, true);
+                throw ex;
+            } catch (AiProviderUnavailableException ex) {
+                metricsRegistry.recordFailure(provider.getName() + ":" + primaryModel, false);
+                throw ex;
+            }
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<AIConversationSummaryDto> listConversations(UUID userId, UUID projectId) {
         List<AIConversation> items;

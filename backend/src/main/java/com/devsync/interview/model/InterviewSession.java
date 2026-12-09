@@ -75,6 +75,61 @@ public class InterviewSession {
     @Column(name = "summary_text", columnDefinition = "TEXT")
     private String summaryText;
 
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private InterviewDifficulty difficulty = InterviewDifficulty.MEDIUM;
+
+    @Column(name = "allowed_languages", nullable = false, columnDefinition = "TEXT")
+    private String allowedLanguages = "java,python,cpp,c,javascript,typescript";
+
+    @Column(name = "scheduled_at")
+    private Instant scheduledAt;
+
+    @Column(name = "paused_at")
+    private Instant pausedAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
+    @Column(name = "allow_candidate_ai", nullable = false)
+    private boolean allowCandidateAi = false;
+
+    @Column(name = "execution_time_limit_ms", nullable = false)
+    private int executionTimeLimitMs = 5000;
+
+    @Column(name = "memory_limit_kb", nullable = false)
+    private int memoryLimitKb = 262144;
+
+    @Column(name = "problem_solving_score")
+    private Integer problemSolvingScore;
+
+    @Column(name = "code_correctness_score")
+    private Integer codeCorrectnessScore;
+
+    @Column(name = "code_quality_score")
+    private Integer codeQualityScore;
+
+    @Column(name = "complexity_score")
+    private Integer complexityScore;
+
+    @Column(name = "communication_score")
+    private Integer communicationScore;
+
+    @Column(name = "testing_debugging_score")
+    private Integer testingDebuggingScore;
+
+    @Column(name = "technical_understanding_score")
+    private Integer technicalUnderstandingScore;
+
+    @Column(name = "feedback_text", columnDefinition = "TEXT")
+    private String feedbackText;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by_id", nullable = false)
     private User createdBy;
@@ -138,6 +193,42 @@ public class InterviewSession {
     public void setOverallScore(Integer overallScore) { this.overallScore = overallScore; }
     public String getSummaryText() { return summaryText; }
     public void setSummaryText(String summaryText) { this.summaryText = summaryText; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public InterviewDifficulty getDifficulty() { return difficulty; }
+    public void setDifficulty(InterviewDifficulty difficulty) { this.difficulty = difficulty; }
+    public String getAllowedLanguages() { return allowedLanguages; }
+    public void setAllowedLanguages(String allowedLanguages) { this.allowedLanguages = allowedLanguages; }
+    public Instant getScheduledAt() { return scheduledAt; }
+    public void setScheduledAt(Instant scheduledAt) { this.scheduledAt = scheduledAt; }
+    public Instant getPausedAt() { return pausedAt; }
+    public void setPausedAt(Instant pausedAt) { this.pausedAt = pausedAt; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+    public String getCancelReason() { return cancelReason; }
+    public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public boolean isAllowCandidateAi() { return allowCandidateAi; }
+    public void setAllowCandidateAi(boolean allowCandidateAi) { this.allowCandidateAi = allowCandidateAi; }
+    public int getExecutionTimeLimitMs() { return executionTimeLimitMs; }
+    public void setExecutionTimeLimitMs(int executionTimeLimitMs) { this.executionTimeLimitMs = executionTimeLimitMs; }
+    public int getMemoryLimitKb() { return memoryLimitKb; }
+    public void setMemoryLimitKb(int memoryLimitKb) { this.memoryLimitKb = memoryLimitKb; }
+    public Integer getProblemSolvingScore() { return problemSolvingScore; }
+    public void setProblemSolvingScore(Integer problemSolvingScore) { this.problemSolvingScore = problemSolvingScore; }
+    public Integer getCodeCorrectnessScore() { return codeCorrectnessScore; }
+    public void setCodeCorrectnessScore(Integer codeCorrectnessScore) { this.codeCorrectnessScore = codeCorrectnessScore; }
+    public Integer getCodeQualityScore() { return codeQualityScore; }
+    public void setCodeQualityScore(Integer codeQualityScore) { this.codeQualityScore = codeQualityScore; }
+    public Integer getComplexityScore() { return complexityScore; }
+    public void setComplexityScore(Integer complexityScore) { this.complexityScore = complexityScore; }
+    public Integer getCommunicationScore() { return communicationScore; }
+    public void setCommunicationScore(Integer communicationScore) { this.communicationScore = communicationScore; }
+    public Integer getTestingDebuggingScore() { return testingDebuggingScore; }
+    public void setTestingDebuggingScore(Integer testingDebuggingScore) { this.testingDebuggingScore = testingDebuggingScore; }
+    public Integer getTechnicalUnderstandingScore() { return technicalUnderstandingScore; }
+    public void setTechnicalUnderstandingScore(Integer technicalUnderstandingScore) { this.technicalUnderstandingScore = technicalUnderstandingScore; }
+    public String getFeedbackText() { return feedbackText; }
+    public void setFeedbackText(String feedbackText) { this.feedbackText = feedbackText; }
     public User getCreatedBy() { return createdBy; }
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
     public Instant getStartedAt() { return startedAt; }

@@ -63,6 +63,21 @@ public class InterviewSubmission {
     @Column(name = "elapsed_seconds", nullable = false)
     private int elapsedSeconds;
 
+    @Column(name = "passed_tests")
+    private Integer passedTests;
+
+    @Column(name = "total_tests")
+    private Integer totalTests;
+
+    @Column(name = "execution_time_ms")
+    private Integer executionTimeMs;
+
+    @Column(name = "submission_hash", length = 64)
+    private String submissionHash;
+
+    @Column(name = "test_results_json", columnDefinition = "TEXT")
+    private String testResultsJson;
+
     @Column(name = "submitted_at", nullable = false, updatable = false)
     private Instant submittedAt;
 
@@ -100,5 +115,15 @@ public class InterviewSubmission {
     public void setMemoryUsageKb(Integer memoryUsageKb) { this.memoryUsageKb = memoryUsageKb; }
     public int getElapsedSeconds() { return elapsedSeconds; }
     public void setElapsedSeconds(int elapsedSeconds) { this.elapsedSeconds = elapsedSeconds; }
+    public Integer getPassedTests() { return passedTests; }
+    public void setPassedTests(Integer passedTests) { this.passedTests = passedTests; }
+    public Integer getTotalTests() { return totalTests; }
+    public void setTotalTests(Integer totalTests) { this.totalTests = totalTests; }
+    public Integer getExecutionTimeMs() { return executionTimeMs; }
+    public void setExecutionTimeMs(Integer executionTimeMs) { this.executionTimeMs = executionTimeMs; }
+    public String getSubmissionHash() { return submissionHash; }
+    public void setSubmissionHash(String submissionHash) { this.submissionHash = submissionHash; }
+    public String getTestResultsJson() { return testResultsJson; }
+    public void setTestResultsJson(String testResultsJson) { this.testResultsJson = testResultsJson; }
     public Instant getSubmittedAt() { return submittedAt; }
 }

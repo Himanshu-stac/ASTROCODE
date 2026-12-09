@@ -6,6 +6,10 @@ interface InterviewProblemPanelProps {
   problemTitle: string;
   problemDescription: string;
   defaultLanguage: string;
+  difficulty?: string;
+  allowedLanguages?: string[];
+  executionTimeoutSeconds?: number;
+  memoryLimitMb?: number;
   participants: InterviewParticipant[];
   isInterviewer: boolean;
   isCompleted: boolean;
@@ -20,6 +24,10 @@ export function InterviewProblemPanel({
   problemTitle,
   problemDescription,
   defaultLanguage,
+  difficulty,
+  allowedLanguages,
+  executionTimeoutSeconds,
+  memoryLimitMb,
   participants,
   isInterviewer,
   isCompleted,
@@ -136,9 +144,33 @@ export function InterviewProblemPanel({
           <div className="space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-100">{problemTitle}</h2>
-              <span className="mt-1 inline-block rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] uppercase text-indigo-300">
-                {defaultLanguage}
-              </span>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="inline-block rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] uppercase text-indigo-300">
+                  {defaultLanguage}
+                </span>
+                {difficulty && (
+                  <span className="inline-block rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
+                    {difficulty}
+                  </span>
+                )}
+                {(executionTimeoutSeconds || memoryLimitMb) && (
+                  <span className="inline-block rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-400">
+                    {executionTimeoutSeconds ?? 5}s / {memoryLimitMb ?? 256}MB
+                  </span>
+                )}
+              </div>
+              {allowedLanguages && allowedLanguages.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {allowedLanguages.map((lang) => (
+                    <span
+                      key={lang}
+                      className="rounded border border-slate-800 bg-slate-900/70 px-1.5 py-0.5 text-[10px] text-slate-400"
+                    >
+                      {lang}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="whitespace-pre-wrap leading-relaxed text-slate-300">
               {problemDescription}

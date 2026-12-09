@@ -63,7 +63,7 @@ Browsers require HTTPS for `COOKIE_SECURE=true` and WebRTC camera/microphone/scr
 ## 7. Health Checks & Backups
 - API & Database readiness: `GET /api/health` (`{"status":"UP","database":"UP"}`)
 - Spring Actuator probes: `GET /actuator/health`
-- Persist and snapshot the `devsync_pgdata` Docker volume (or point `DB_HOST` to managed PostgreSQL with automated point-in-time recovery). Flyway migrations `V1`–`V10` execute automatically on startup.
+- Persist and snapshot the `devsync_pgdata` Docker volume (or point `DB_HOST` to managed PostgreSQL with automated point-in-time recovery). Flyway migrations `V1`–`V11` execute automatically on startup (including backward-compatible interview enhancements in `V11__interview_enhancements.sql`).
 
 ## 8. Cloud Deployment: Supabase + Render + Netlify
 

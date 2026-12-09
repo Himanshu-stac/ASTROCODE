@@ -19,6 +19,7 @@ import type {
   CreateRoomPayload,
   CreateVersionResponse,
   DocumentMetaResponse,
+  EvaluationRubric,
   ExecutionRequestPayload,
   ExecutionResult,
   GitHubAuthorizeUrl,
@@ -32,13 +33,19 @@ import type {
   HealthResponse,
   ImportRepositoryPayload,
   ImportRepositoryResponse,
+  InterviewAiAdvisorResponse,
+  InterviewChatMessage,
   InterviewDetail,
+  InterviewDifficulty,
   InterviewInvitation,
   InterviewNote,
   InterviewRecommendation,
   InterviewReport,
   InterviewSubmission,
   InterviewSummaryListItem,
+  InterviewTestCase,
+  InterviewTestCaseInput,
+  InterviewTestSuiteRun,
   CreateInterviewPayload,
   SubmitInterviewSolutionPayload,
   JoinRoomPayload,
@@ -835,6 +842,14 @@ export async function endInterviewSession(
     recommendation?: InterviewRecommendation;
     overallScore?: number;
     summaryText?: string;
+    problemSolvingScore?: number;
+    codeCorrectnessScore?: number;
+    codeQualityScore?: number;
+    complexityScore?: number;
+    communicationScore?: number;
+    testingDebuggingScore?: number;
+    technicalUnderstandingScore?: number;
+    feedbackText?: string;
   },
 ): Promise<InterviewReport> {
   const { data } = await apiClient.post<InterviewReport>(
@@ -846,6 +861,169 @@ export async function endInterviewSession(
 
 export async function fetchInterviewSummary(sessionId: string): Promise<InterviewReport> {
   const { data } = await apiClient.get<InterviewReport>(`/interviews/${sessionId}/summary`);
+  return data;
+}
+
+export async function controlInterviewLifecycle(
+  sessionId: string,
+  payload: {
+    action: 'START' | 'PAUSE' | 'RESUME' | 'CANCEL' | 'RESCHEDULE';
+    scheduledAt?: string;
+    durationMinutes?: number;
+    cancelReason?: string;
+  },
+): Promise<InterviewDetail> {
+  const { data } = await apiClient.post<InterviewDetail>(
+    `/interviews/${sessionId}/lifecycle`,
+    payload,
+  );
+  return data;
+}
+
+export async function updateInterviewSettings(
+  sessionId: string,
+  payload: {
+    allowCandidateAi?: boolean;
+    executionTimeLimitMs?: number;
+    memoryLimitKb?: number;
+    allowedLanguages?: string[];
+    difficulty?: InterviewDifficulty;
+  },
+): Promise<InterviewDetail> {
+  const { data } = await apiClient.patch<InterviewDetail>(
+    `/interviews/${sessionId}/settings`,
+    payload,
+  );
+  return data;
+}
+
+export async function revokeInterviewInvitation(sessionId: string, invitationId: string): Promise<void> {
+  await apiClient.delete(`/interviews/${sessionId}/invitations/${invitationId}`);
+}
+
+export async function replaceInterviewTestCases(
+  sessionId: string,
+  testCases: InterviewTestCaseInput[],
+): Promise<InterviewTestCase[]> {
+  const { data } = await apiClient.put<InterviewTestCase[]>(
+    `/interviews/${sessionId}/test-cases`,
+    testCases,
+  );
+  return data;
+}
+
+export async function addInterviewTestCase(
+  sessionId: string,
+  testCase: InterviewTestCaseInput,
+): Promise<InterviewTestCase> {
+  const { data } = await apiClient.post<InterviewTestCase>(
+    `/interviews/${sessionId}/test-cases`,
+    testCase,
+  );
+  return data;
+}
+
+export async function deleteInterviewTestCase(
+  sessionId: string,
+  testCaseId: string,
+): Promise<void> {
+  await apiClient.delete(`/interviews/${sessionId}/test-cases/${testCaseId}`);
+}
+
+export async function runInterviewTests(
+  sessionId: string,
+  payload: { language: string; sourceCode: string; publicOnly?: boolean },
+): Promise<InterviewTestSuiteRun> {
+  const { data } = await apiClient.post<InterviewTestSuiteRun>(
+    `/interviews/${sessionId}/run-tests`,
+    payload,
+    { timeout: 45000 },
+  );
+  return data;
+}
+
+export async function fetchInterviewChat(sessionId: string): Promise<InterviewChatMessage[]> {
+  const { data } = await apiClient.get<InterviewChatMessage[]>(`/interviews/${sessionId}/chat`);
+  return data;
+}
+
+export async function sendInterviewChat(
+  sessionId: string,
+  content: string,
+): Promise<InterviewChatMessage> {
+  const { data } = await apiClient.post<InterviewChatMessage>(`/interviews/${sessionId}/chat`, {
+    content,
+  });
+  return data;
+}
+
+export async function fetchInterviewRtcConfig(sessionId: string): Promise<RtcConfigResponse> {
+  const { data } = await apiClient.get<RtcConfigResponse>(`/interviews/${sessionId}/rtc/config`);
+  return data;
+}
+
+export async function fetchInterviewCallParticipants(sessionId: string): Promise<CallParticipant[]> {
+  const { data } = await apiClient.get<CallParticipant[]>(
+    `/interviews/${sessionId}/rtc/participants`,
+  );
+  return data;
+}
+
+export async function updateInterviewEvaluation(
+  sessionId: string,
+  payload: {
+    problemSolvingScore?: number;
+    codeCorrectnessScore?: number;
+    codeQualityScore?: number;
+    complexityScore?: number;
+    communicationScore?: number;
+    testingDebuggingScore?: number;
+    technicalUnderstandingScore?: number;
+    overallScore?: number;
+    recommendation?: InterviewRecommendation;
+    feedbackText?: string;
+    summaryText?: string;
+  },
+): Promise<EvaluationRubric> {
+  const { data } = await apiClient.put<EvaluationRubric>(
+    `/interviews/${sessionId}/evaluation`,
+    payload,
+  );
+  return data;
+}
+
+export async function requestInterviewAiEvaluation(
+  sessionId: string,
+  payload: {
+    action:
+      | 'CODE_QUALITY'
+      | 'COMPLEXITY_ANALYSIS'
+      | 'IMPROVEMENTS'
+      | 'PERFORMANCE_SUMMARY'
+      | 'FOLLOW_UP_QUESTIONS';
+    sourceCode?: string;
+    language?: string;
+    prompt?: string;
+    saveAsNote?: boolean;
+  },
+): Promise<InterviewAiAdvisorResponse> {
+  const { data } = await apiClient.post<InterviewAiAdvisorResponse>(
+    `/interviews/${sessionId}/ai-evaluate`,
+    payload,
+    { timeout: 35000 },
+  );
+  return data;
+}
+
+export async function sendInterviewAiAssist(
+  sessionId: string,
+  payload: AiChatPayload,
+): Promise<AiChatResponse> {
+  const { data } = await apiClient.post<AiChatResponse>(
+    `/interviews/${sessionId}/ai-assist`,
+    payload,
+    { timeout: 35000 },
+  );
   return data;
 }
 

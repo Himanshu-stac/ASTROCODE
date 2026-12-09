@@ -1,5 +1,6 @@
 package com.devsync.interview.dto;
 
+import com.devsync.interview.model.InterviewDifficulty;
 import com.devsync.interview.model.InterviewRecommendation;
 import com.devsync.interview.model.InterviewRole;
 import com.devsync.interview.model.InterviewStatus;
@@ -32,5 +33,18 @@ public record InterviewDetailDto(
     List<InterviewNoteDto> notes,
     Instant startedAt,
     Instant endedAt,
-    Instant createdAt
+    Instant createdAt,
+    String description,
+    InterviewDifficulty difficulty,
+    List<String> allowedLanguages,
+    Instant scheduledAt,
+    Instant pausedAt,
+    Instant cancelledAt,
+    String cancelReason,
+    boolean allowCandidateAi,
+    int executionTimeLimitMs,
+    int memoryLimitKb,
+    EvaluationRubricDto evaluation,
+    List<InterviewTestCaseDto> testCases,
+    List<InterviewChatMessageDto> chatMessages
 ) {}

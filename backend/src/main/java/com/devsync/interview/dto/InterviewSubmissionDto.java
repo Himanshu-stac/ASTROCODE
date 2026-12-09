@@ -1,6 +1,7 @@
 package com.devsync.interview.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record InterviewSubmissionDto(
@@ -19,5 +20,9 @@ public record InterviewSubmissionDto(
     String executionTime,
     Integer memoryUsageKb,
     int elapsedSeconds,
-    Instant submittedAt
+    Instant submittedAt,
+    Integer passedTests,
+    Integer totalTests,
+    Integer executionTimeMs,
+    List<InterviewTestCaseResultDto> testResults
 ) {}
