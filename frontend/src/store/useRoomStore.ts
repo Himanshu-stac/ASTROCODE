@@ -13,7 +13,7 @@ import {
   sendRoomMessage as sendRoomMessageApi,
   updateRoomMemberRole as updateRoomMemberRoleApi,
 } from '../lib/api';
-import { getRoomWebSocketUrl } from '../lib/collaboration';
+import { getRoomWebSocketUrl } from '../lib/wsUrls';
 import type {
   AddRoomMemberPayload,
   CallParticipant,
@@ -80,6 +80,7 @@ interface RoomState {
 
 let activeSocket: WebSocket | null = null;
 let socketRoomId: string | null = null;
+let socketToken: string | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let shouldReconnect = false;
 const typingExpiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -265,15 +266,27 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   },
 
   connectRoomSocket: (roomId, currentUserId) => {
-    get().disconnectRoomSocket();
     const token = useAuthStore.getState().accessToken;
     if (!token) {
+      get().disconnectRoomSocket();
       set({ wsStatus: 'disconnected' });
       return;
     }
 
+    if (
+      activeSocket &&
+      socketRoomId === roomId &&
+      socketToken === token &&
+      (activeSocket.readyState === WebSocket.OPEN ||
+        activeSocket.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+
+    get().disconnectRoomSocket();
     shouldReconnect = true;
     socketRoomId = roomId;
+    socketToken = token;
 
     const openConnection = () => {
       const latestToken = useAuthStore.getState().accessToken;
@@ -281,6 +294,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
         return;
       }
 
+      socketToken = latestToken;
       set({ wsStatus: 'connecting' });
       const ws = new WebSocket(getRoomWebSocketUrl(roomId, latestToken));
       activeSocket = ws;
@@ -488,6 +502,7 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   disconnectRoomSocket: () => {
     shouldReconnect = false;
     socketRoomId = null;
+    socketToken = null;
     clearSocketTimers();
     if (activeSocket) {
       try {

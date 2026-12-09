@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -22,11 +22,22 @@ import { IdeLeftSidebar, type LeftSidebarTab } from '../components/ide/IdeLeftSi
 import { detectLanguageKey } from '../components/project/FileIcon';
 import { RoomChatPanel } from '../components/room/RoomChatPanel';
 import { RoomParticipantsPanel } from '../components/room/RoomParticipantsPanel';
-import { AiAssistantPanel } from '../components/ai/AiAssistantPanel';
-import { MeetingStage } from '../components/rtc/MeetingStage';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
+import { PanelLoader } from '../components/ui/PageLoader';
+
+const AiAssistantPanel = lazy(() =>
+  import('../components/ai/AiAssistantPanel').then((m) => ({
+    default: m.AiAssistantPanel,
+  })),
+);
+const MeetingStage = lazy(() =>
+  import('../components/rtc/MeetingStage').then((m) => ({
+    default: m.MeetingStage,
+  })),
+);
 import { compactDocumentState, createProjectVersion, extractApiError } from '../lib/api';
 import { analyzeProblems, buildFilePath, type EditorProblem } from '../lib/codeUtils';
 import { useCodeExecution } from '../hooks/useCodeExecution';
@@ -142,8 +153,10 @@ export function RoomWorkspacePage() {
     ]);
   }, []);
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (!roomId || !user) return;
+    if (!roomId || !userId) return;
     let cancelled = false;
 
     void loadRoomDetail(roomId)
@@ -151,7 +164,7 @@ export function RoomWorkspacePage() {
         if (cancelled) return;
         await openProject(detail.room.projectId);
         if (!cancelled && detail.room.status === 'ACTIVE') {
-          connectRoomSocket(detail.room.id, user.id);
+          connectRoomSocket(detail.room.id, userId);
         }
         appendLog('info', `Entered room ${detail.room.roomCode} (${detail.room.currentUserRole})`);
       })
@@ -165,7 +178,7 @@ export function RoomWorkspacePage() {
     };
   }, [
     roomId,
-    user,
+    userId,
     loadRoomDetail,
     openProject,
     connectRoomSocket,
@@ -645,19 +658,27 @@ export function RoomWorkspacePage() {
       )}
 
       {inCall && meetingView === 'code' && (
-        <MeetingStage
-          {...meetingStageProps}
-          compactDock
-          onSwitchToCodeView={() => setMeetingView('stage')}
-        />
+        <ErrorBoundary compact fallbackTitle="Meeting stage failed to load">
+          <Suspense fallback={<PanelLoader label="Loading meeting controls..." />}>
+            <MeetingStage
+              {...meetingStageProps}
+              compactDock
+              onSwitchToCodeView={() => setMeetingView('stage')}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Main Meeting Stage or Split IDE Area */}
       {inCall && meetingView === 'stage' ? (
-        <MeetingStage
-          {...meetingStageProps}
-          onSwitchToCodeView={() => setMeetingView('code')}
-        />
+        <ErrorBoundary compact fallbackTitle="Meeting stage failed to load">
+          <Suspense fallback={<PanelLoader label="Loading meeting stage..." />}>
+            <MeetingStage
+              {...meetingStageProps}
+              onSwitchToCodeView={() => setMeetingView('code')}
+            />
+          </Suspense>
+        </ErrorBoundary>
       ) : (
       <div className="flex flex-1 overflow-hidden">
         {leftOpen && (
@@ -869,16 +890,20 @@ export function RoomWorkspacePage() {
                   onTypingChange={sendTyping}
                 />
               ) : rightTab === 'ai' ? (
-                <AiAssistantPanel
-                  projectId={activeProject.id}
-                  fileName={selectedFile?.name}
-                  language={activeLang}
-                  selectedCode={selectedCode}
-                  fileContent={activeDraftContent}
-                  compilationError={
-                    executionResult?.compileOutput || executionResult?.stderr || executionError || undefined
-                  }
-                />
+                <ErrorBoundary compact fallbackTitle="AI assistant failed to load">
+                  <Suspense fallback={<PanelLoader label="Loading AI Assistant..." />}>
+                    <AiAssistantPanel
+                      projectId={activeProject.id}
+                      fileName={selectedFile?.name}
+                      language={activeLang}
+                      selectedCode={selectedCode}
+                      fileContent={activeDraftContent}
+                      compilationError={
+                        executionResult?.compileOutput || executionResult?.stderr || executionError || undefined
+                      }
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               ) : (
                 <RoomParticipantsPanel
                   room={activeRoom}

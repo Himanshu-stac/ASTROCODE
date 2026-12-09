@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -17,11 +17,16 @@ import {
 import { CodeEditorPane, type CodeEditorHandle } from '../components/ide/CodeEditorPane';
 import { InterviewNotesPanel } from '../components/interview/InterviewNotesPanel';
 import { InterviewProblemPanel } from '../components/interview/InterviewProblemPanel';
-import { InterviewSummaryModal } from '../components/interview/InterviewSummaryModal';
 import {
   formatCountdown,
   InterviewTimerBanner,
 } from '../components/interview/InterviewTimerBanner';
+
+const InterviewSummaryModal = lazy(() =>
+  import('../components/interview/InterviewSummaryModal').then((m) => ({
+    default: m.InterviewSummaryModal,
+  })),
+);
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { useCodeExecution } from '../hooks/useCodeExecution';
@@ -857,7 +862,11 @@ export function InterviewWorkspacePage() {
         </div>
       )}
 
-      <InterviewSummaryModal report={summaryReport} onClose={() => setSummaryReport(null)} />
+      {summaryReport && (
+        <Suspense fallback={null}>
+          <InterviewSummaryModal report={summaryReport} onClose={() => setSummaryReport(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Bot, Shield, UserPlus, Users } from 'lucide-react';
 import type { ActiveCollaborator, ProjectFileNode, ProjectMember } from '../../types/api';
 import { AiAssistantPanel } from '../ai/AiAssistantPanel';
@@ -22,7 +23,7 @@ interface IdeRightSidebarProps {
   onManageCollaborators: () => void;
 }
 
-export function IdeRightSidebar({
+export const IdeRightSidebar = memo(function IdeRightSidebar({
   activeTab,
   onTabChange,
   projectId,
@@ -37,10 +38,13 @@ export function IdeRightSidebar({
   isOwner,
   onManageCollaborators,
 }: IdeRightSidebarProps) {
-  const onlineByUserId = new Map<string, ActiveCollaborator>();
-  for (const collab of activeCollaborators) {
-    onlineByUserId.set(collab.userId, collab);
-  }
+  const onlineByUserId = useMemo(() => {
+    const map = new Map<string, ActiveCollaborator>();
+    for (const collab of activeCollaborators) {
+      map.set(collab.userId, collab);
+    }
+    return map;
+  }, [activeCollaborators]);
 
   return (
     <aside
@@ -191,4 +195,4 @@ export function IdeRightSidebar({
       )}
     </aside>
   );
-}
+});

@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import Editor from '@monaco-editor/react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Database,
@@ -21,9 +20,18 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/Card';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { PanelLoader } from '../components/ui/PageLoader';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
+
+const SandboxMonacoEditor = lazy(() =>
+  import('../components/ide/SandboxMonacoEditor').then((m) => ({
+    default: m.SandboxMonacoEditor,
+  })),
+);
 
 const SANDBOX_TEMPLATES: Record<'java' | 'python' | 'c' | 'cpp', string> = {
   java: `public class Main {\n    public static void main(String[] args) {\n        System.out.println("ASTROCODE Workspace Ready");\n    }\n}\n`,
@@ -46,7 +54,16 @@ export function WorkspaceShellPage() {
     refreshHealth,
     editorTheme,
     toggleEditorTheme,
-  } = useAppStore();
+  } = useAppStore(
+    useShallow((state) => ({
+      health: state.health,
+      healthLoading: state.healthLoading,
+      healthError: state.healthError,
+      refreshHealth: state.refreshHealth,
+      editorTheme: state.editorTheme,
+      toggleEditorTheme: state.toggleEditorTheme,
+    })),
+  );
 
   useEffect(() => {
     void refreshHealth();
@@ -77,7 +94,7 @@ export function WorkspaceShellPage() {
             size="sm"
             loading={healthLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void refreshHealth()}
+            onClick={() => void refreshHealth(true)}
           >
             Run Health Check
           </Button>
@@ -190,20 +207,16 @@ export function WorkspaceShellPage() {
             </div>
 
             <div className="h-[420px]">
-              <Editor
-                height="100%"
-                language={language === 'c' || language === 'cpp' ? 'cpp' : language}
-                theme={editorTheme}
-                value={code}
-                onChange={(val) => setCode(val ?? '')}
-                options={{
-                  minimap: { enabled: true },
-                  fontSize: 13,
-                  fontFamily: "'JetBrains Mono', monospace",
-                  automaticLayout: true,
-                  padding: { top: 12 },
-                }}
-              />
+              <ErrorBoundary compact fallbackTitle="Monaco sandbox failed to load">
+                <Suspense fallback={<PanelLoader label="Loading Monaco Editor..." />}>
+                  <SandboxMonacoEditor
+                    language={language === 'c' || language === 'cpp' ? 'cpp' : language}
+                    theme={editorTheme}
+                    value={code}
+                    onChange={setCode}
+                  />
+                </Suspense>
+              </ErrorBoundary>
             </div>
 
             <div className="border-t border-border-subtle bg-surface px-4 py-3">

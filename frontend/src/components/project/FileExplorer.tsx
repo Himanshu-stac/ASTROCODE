@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -57,7 +57,7 @@ function buildFileTree(files: ProjectFileNode[]): TreeNode[] {
   return roots;
 }
 
-export function FileExplorer({
+export const FileExplorer = memo(function FileExplorer({
   files,
   selectedFileId,
   canEdit,
@@ -68,7 +68,15 @@ export function FileExplorer({
 }: FileExplorerProps) {
   const tree = useMemo(() => buildFileTree(files), [files]);
 
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => {
+    const initial = new Set<string>();
+    for (const file of files) {
+      if (file.nodeType === 'FOLDER' && !file.parentId) {
+        initial.add(file.id);
+      }
+    }
+    return initial;
+  });
   const [creatingState, setCreatingState] = useState<{
     parentId: string | null;
     nodeType: FileNodeType;
@@ -378,4 +386,4 @@ export function FileExplorer({
       </div>
     </div>
   );
-}
+});

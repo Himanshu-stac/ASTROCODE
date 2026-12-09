@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -22,7 +22,12 @@ import type {
   VersionComparison,
   VersionSummary,
 } from '../../types/api';
-import { VersionDiffModal } from './VersionDiffModal';
+
+const VersionDiffModal = lazy(() =>
+  import('./VersionDiffModal').then((m) => ({
+    default: m.VersionDiffModal,
+  })),
+);
 
 interface VersionHistoryPanelProps {
   projectId: string | null;
@@ -476,7 +481,11 @@ export function VersionHistoryPanel({
         )}
       </div>
 
-      <VersionDiffModal comparison={comparison} onClose={() => setComparison(null)} />
+      {comparison && (
+        <Suspense fallback={null}>
+          <VersionDiffModal comparison={comparison} onClose={() => setComparison(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from '../../store/useAuthStore';
 
 interface ProtectedRouteProps {
@@ -10,7 +11,13 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const location = useLocation();
-  const { isAuthenticated, isInitializing, user } = useAuthStore();
+  const { isAuthenticated, isInitializing, user } = useAuthStore(
+    useShallow((state) => ({
+      isAuthenticated: state.isAuthenticated,
+      isInitializing: state.isInitializing,
+      user: state.user,
+    })),
+  );
 
   if (isInitializing) {
     return (

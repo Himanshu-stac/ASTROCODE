@@ -1,11 +1,22 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Files, FolderTree, GitBranch, History, Search } from 'lucide-react';
 import { buildFilePath } from '../../lib/codeUtils';
 import type { FileNodeType, ProjectFileNode } from '../../types/api';
-import { SourceControlPanel } from '../github/SourceControlPanel';
 import { FileExplorer } from '../project/FileExplorer';
 import { FileIcon } from '../project/FileIcon';
-import { VersionHistoryPanel } from '../version/VersionHistoryPanel';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { PanelLoader } from '../ui/PageLoader';
+
+const SourceControlPanel = lazy(() =>
+  import('../github/SourceControlPanel').then((m) => ({
+    default: m.SourceControlPanel,
+  })),
+);
+const VersionHistoryPanel = lazy(() =>
+  import('../version/VersionHistoryPanel').then((m) => ({
+    default: m.VersionHistoryPanel,
+  })),
+);
 
 export type LeftSidebarTab = 'explorer' | 'search' | 'files' | 'git' | 'versions';
 
@@ -233,23 +244,31 @@ export function IdeLeftSidebar({
         )}
 
         {activeTab === 'git' && projectId && (
-          <SourceControlPanel
-            projectId={projectId}
-            files={files}
-            draftContents={draftContents}
-            canEdit={canEdit}
-            onLogEvent={onLogEvent}
-          />
+          <ErrorBoundary compact fallbackTitle="Git panel failed to load">
+            <Suspense fallback={<PanelLoader label="Loading Git panel..." />}>
+              <SourceControlPanel
+                projectId={projectId}
+                files={files}
+                draftContents={draftContents}
+                canEdit={canEdit}
+                onLogEvent={onLogEvent}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
 
         {activeTab === 'versions' && (
-          <VersionHistoryPanel
-            projectId={projectId ?? null}
-            canEdit={canEdit}
-            refreshKey={versionRefreshKey}
-            onVersionRestored={onVersionRestored}
-            onLogEvent={onLogEvent ? (msg) => onLogEvent('info', msg) : undefined}
-          />
+          <ErrorBoundary compact fallbackTitle="Version history failed to load">
+            <Suspense fallback={<PanelLoader label="Loading version history..." />}>
+              <VersionHistoryPanel
+                projectId={projectId ?? null}
+                canEdit={canEdit}
+                refreshKey={versionRefreshKey}
+                onVersionRestored={onVersionRestored}
+                onLogEvent={onLogEvent ? (msg) => onLogEvent('info', msg) : undefined}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
     </aside>

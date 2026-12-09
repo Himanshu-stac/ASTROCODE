@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Editor from '@monaco-editor/react';
 import {
   ArrowRight,
   Bot,
@@ -16,6 +15,7 @@ import {
   Video,
   XCircle,
 } from 'lucide-react';
+import { LandingCodePreview } from '../components/ide/LandingCodePreview';
 import { Navbar } from '../components/layout/Navbar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -110,8 +110,11 @@ const capabilities = [
 
 export function LandingPage() {
   const [lang, setLang] = useState<'java' | 'python' | 'cpp'>('java');
-  const { health, healthLoading, healthError, refreshHealth } = useAppStore();
-  const { isAuthenticated } = useAuthStore();
+  const health = useAppStore((state) => state.health);
+  const healthLoading = useAppStore((state) => state.healthLoading);
+  const healthError = useAppStore((state) => state.healthError);
+  const refreshHealth = useAppStore((state) => state.refreshHealth);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   useEffect(() => {
     void refreshHealth();
@@ -230,22 +233,10 @@ export function LandingPage() {
                 </div>
               </div>
 
-              <div className="h-72 bg-[#1E1E1E]">
-                <Editor
-                  height="100%"
-                  language={lang === 'cpp' ? 'cpp' : lang}
-                  theme="vs-dark"
-                  value={CODE_SAMPLES[lang].code}
-                  options={{
-                    readOnly: true,
-                    minimap: { enabled: false },
-                    fontSize: 13,
-                    fontFamily: "'JetBrains Mono', monospace",
-                    scrollBeyondLastLine: false,
-                    padding: { top: 12 },
-                  }}
-                />
-              </div>
+              <LandingCodePreview
+                code={CODE_SAMPLES[lang].code}
+                language={lang}
+              />
             </Card>
           </div>
         </section>

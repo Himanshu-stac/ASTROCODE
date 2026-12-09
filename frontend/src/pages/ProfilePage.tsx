@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, LogOut, Shield, UserCheck } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
-import { GitHubSettingsCard } from '../components/github/GitHubSettingsCard';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import {
@@ -13,8 +12,16 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/Card';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { Input } from '../components/ui/Input';
+import { PanelLoader } from '../components/ui/PageLoader';
 import { useAuthStore } from '../store/useAuthStore';
+
+const GitHubSettingsCard = lazy(() =>
+  import('../components/github/GitHubSettingsCard').then((m) => ({
+    default: m.GitHubSettingsCard,
+  })),
+);
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -216,7 +223,11 @@ export function ProfilePage() {
           </form>
         </Card>
 
-        <GitHubSettingsCard />
+        <ErrorBoundary compact fallbackTitle="GitHub settings failed to load">
+          <Suspense fallback={<PanelLoader label="Loading GitHub settings..." />}>
+            <GitHubSettingsCard />
+          </Suspense>
+        </ErrorBoundary>
       </main>
     </div>
   );

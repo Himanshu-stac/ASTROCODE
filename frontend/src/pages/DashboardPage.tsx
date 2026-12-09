@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -25,17 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
-import { GitHubImportModal } from '../components/github/GitHubImportModal';
-import { GitHubSettingsCard } from '../components/github/GitHubSettingsCard';
-import { CreateInterviewModal } from '../components/interview/CreateInterviewModal';
 import { extractApiError, fetchInterviews, joinInterview } from '../lib/api';
-import {
-  CreateProjectModal,
-  CreateRoomModal,
-  DeleteProjectModal,
-  JoinRoomModal,
-  RenameProjectModal,
-} from '../components/project/ProjectModals';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import {
@@ -46,7 +36,32 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/Card';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { Input } from '../components/ui/Input';
+import { PanelLoader } from '../components/ui/PageLoader';
+import {
+  CreateProjectModal,
+  CreateRoomModal,
+  DeleteProjectModal,
+  JoinRoomModal,
+  RenameProjectModal,
+} from '../components/project/ProjectModals';
+
+const GitHubImportModal = lazy(() =>
+  import('../components/github/GitHubImportModal').then((m) => ({
+    default: m.GitHubImportModal,
+  })),
+);
+const GitHubSettingsCard = lazy(() =>
+  import('../components/github/GitHubSettingsCard').then((m) => ({
+    default: m.GitHubSettingsCard,
+  })),
+);
+const CreateInterviewModal = lazy(() =>
+  import('../components/interview/CreateInterviewModal').then((m) => ({
+    default: m.CreateInterviewModal,
+  })),
+);
 import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
@@ -933,7 +948,7 @@ export function DashboardPage() {
                         variant="secondary"
                         size="sm"
                         loading={healthLoading}
-                        onClick={() => void refreshHealth()}
+                        onClick={() => void refreshHealth(true)}
                       >
                         Run Health Probe
                       </Button>
@@ -941,7 +956,11 @@ export function DashboardPage() {
                   </Card>
                 </div>
 
-                <GitHubSettingsCard onOpenImport={() => setGithubImportOpen(true)} />
+                <ErrorBoundary compact fallbackTitle="GitHub settings failed to load">
+                  <Suspense fallback={<PanelLoader label="Loading GitHub settings..." />}>
+                    <GitHubSettingsCard onOpenImport={() => setGithubImportOpen(true)} />
+                  </Suspense>
+                </ErrorBoundary>
               </section>
             )}
           </div>
@@ -995,24 +1014,32 @@ export function DashboardPage() {
         }}
       />
 
-      <GitHubImportModal
-        open={githubImportOpen}
-        onClose={() => setGithubImportOpen(false)}
-        onImported={(res) => {
-          setGithubImportOpen(false);
-          void loadProjects('');
-          navigate(`/projects/${res.project.id}`);
-        }}
-      />
+      {githubImportOpen && (
+        <Suspense fallback={null}>
+          <GitHubImportModal
+            open={githubImportOpen}
+            onClose={() => setGithubImportOpen(false)}
+            onImported={(res) => {
+              setGithubImportOpen(false);
+              void loadProjects('');
+              navigate(`/projects/${res.project.id}`);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <CreateInterviewModal
-        open={createInterviewOpen}
-        onClose={() => setCreateInterviewOpen(false)}
-        onCreated={(detail) => {
-          loadInterviews();
-          navigate(`/interviews/${detail.id}`);
-        }}
-      />
+      {createInterviewOpen && (
+        <Suspense fallback={null}>
+          <CreateInterviewModal
+            open={createInterviewOpen}
+            onClose={() => setCreateInterviewOpen(false)}
+            onCreated={(detail) => {
+              loadInterviews();
+              navigate(`/interviews/${detail.id}`);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

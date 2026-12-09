@@ -17,6 +17,7 @@ import {
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { compactDocumentState, createProjectVersion, extractApiError } from '../lib/api';
 import { analyzeProblems, buildFilePath, type EditorProblem } from '../lib/codeUtils';
 import { useCodeExecution } from '../hooks/useCodeExecution';
@@ -554,38 +555,40 @@ export function ProjectWorkspacePage() {
 
           <div className="relative flex-1 overflow-hidden bg-canvas">
             {selectedFile ? (
-              <CodeEditorPane
-                key={`${selectedFile.id}-${editorEpoch}`}
-                ref={editorHandleRef}
-                fileId={selectedFile.id}
-                initialContent={selectedFile.content}
-                onVersionRestored={() => void handleVersionRestored()}
-                language={activeLang}
-                value={activeDraftContent}
-                theme={editorTheme}
-                fontSize={editorFontSize}
-                minimapEnabled={minimapEnabled}
-                readOnly={!canEdit}
-                accessToken={accessToken}
-                currentUser={
-                  user
-                    ? {
-                        id: user.id,
-                        username: user.username,
-                        fullName: user.fullName,
-                        role: activeProject.currentUserRole,
-                      }
-                    : null
-                }
-                onChange={(nextVal) => setDraftContent(selectedFile.id, nextVal)}
-                onSaveShortcut={() => void handleSaveActiveFile()}
-                onCursorChange={setCursorPos}
-                onSelectionChange={setSelectedCode}
-                onConnectionChange={setConnectionStatus}
-                onSyncedChange={setCrdtSynced}
-                onCollaboratorsChange={setActiveCollaborators}
-                onLogEvent={appendLog}
-              />
+              <ErrorBoundary compact fallbackTitle="Editor failed to render">
+                <CodeEditorPane
+                  key={`${selectedFile.id}-${editorEpoch}`}
+                  ref={editorHandleRef}
+                  fileId={selectedFile.id}
+                  initialContent={selectedFile.content}
+                  onVersionRestored={() => void handleVersionRestored()}
+                  language={activeLang}
+                  value={activeDraftContent}
+                  theme={editorTheme}
+                  fontSize={editorFontSize}
+                  minimapEnabled={minimapEnabled}
+                  readOnly={!canEdit}
+                  accessToken={accessToken}
+                  currentUser={
+                    user
+                      ? {
+                          id: user.id,
+                          username: user.username,
+                          fullName: user.fullName,
+                          role: activeProject.currentUserRole,
+                        }
+                      : null
+                  }
+                  onChange={(nextVal) => setDraftContent(selectedFile.id, nextVal)}
+                  onSaveShortcut={() => void handleSaveActiveFile()}
+                  onCursorChange={setCursorPos}
+                  onSelectionChange={setSelectedCode}
+                  onConnectionChange={setConnectionStatus}
+                  onSyncedChange={setCrdtSynced}
+                  onCollaboratorsChange={setActiveCollaborators}
+                  onLogEvent={appendLog}
+                />
+              </ErrorBoundary>
             ) : (
               <div className="flex h-full flex-col items-center justify-center p-8 text-center">
                 <FileCode2 className="h-10 w-10 text-content-muted" />

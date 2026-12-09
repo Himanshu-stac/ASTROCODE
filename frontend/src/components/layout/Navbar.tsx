@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Code2, LogOut, PanelLeft, RefreshCw, Terminal, User } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Badge } from '../ui/Badge';
@@ -12,8 +13,22 @@ interface NavbarProps {
 export function Navbar({ showSidebarToggle = false }: NavbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { health, healthLoading, healthError, refreshHealth, toggleSidebar } = useAppStore();
-  const { isAuthenticated, user, logout } = useAuthStore();
+  const { health, healthLoading, healthError, refreshHealth, toggleSidebar } = useAppStore(
+    useShallow((state) => ({
+      health: state.health,
+      healthLoading: state.healthLoading,
+      healthError: state.healthError,
+      refreshHealth: state.refreshHealth,
+      toggleSidebar: state.toggleSidebar,
+    })),
+  );
+  const { isAuthenticated, user, logout } = useAuthStore(
+    useShallow((state) => ({
+      isAuthenticated: state.isAuthenticated,
+      user: state.user,
+      logout: state.logout,
+    })),
+  );
 
   const isHealthy = health?.status === 'UP' && health?.database === 'UP';
 

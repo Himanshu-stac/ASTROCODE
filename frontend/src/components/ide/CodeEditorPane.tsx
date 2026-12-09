@@ -15,6 +15,7 @@ import {
 } from '../../lib/collaboration';
 import { useAuthStore } from '../../store/useAuthStore';
 import type { ActiveCollaborator, CrdtConnectionStatus } from '../../types/api';
+import { ensureMonacoConfigured } from './monacoConfig';
 
 export interface CodeEditorHandle {
   formatDocument: () => void;
@@ -83,7 +84,19 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
     const providerRef = useRef<WebsocketProvider | null>(null);
     const bindingRef = useRef<MonacoBinding | null>(null);
     const [realEditorMounted, setRealEditorMounted] = useState(false);
+    const [monacoReady, setMonacoReady] = useState(import.meta.env.MODE === 'test');
     const [cursorCss, setCursorCss] = useState('');
+
+    useEffect(() => {
+      if (monacoReady) return;
+      let active = true;
+      void ensureMonacoConfigured().then(() => {
+        if (active) setMonacoReady(true);
+      });
+      return () => {
+        active = false;
+      };
+    }, [monacoReady]);
 
     const saveShortcutRef = useRef(onSaveShortcut);
     const valueRef = useRef(value);
@@ -352,39 +365,50 @@ export const CodeEditorPane = forwardRef<CodeEditorHandle, CodeEditorPaneProps>(
     return (
       <div className="h-full w-full overflow-hidden">
         {cursorCss && <style data-yjs-cursors="true">{cursorCss}</style>}
-        <Editor
-          key={fileId}
-          height="100%"
-          path={`file:///${fileId}`}
-          language={toMonacoLanguage(language)}
-          theme={theme}
-          value={realEditorMounted ? undefined : value}
-          onChange={
-            realEditorMounted
-              ? undefined
-              : (nextVal) => onChange(nextVal ?? '')
-          }
-          onMount={handleMount}
-          options={{
-            readOnly,
-            lineNumbers: 'on',
-            autoIndent: 'full',
-            formatOnPaste: true,
-            minimap: { enabled: minimapEnabled },
-            fontSize,
-            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-            tabSize: 4,
-            insertSpaces: true,
-            automaticLayout: true,
-            scrollBeyondLastLine: false,
-            smoothScrolling: true,
-            find: {
-              addExtraSpaceOnTop: false,
-              autoFindInSelection: 'never',
-            },
-            padding: { top: 12 },
-          }}
-        />
+        {monacoReady ? (
+          <Editor
+            key={fileId}
+            height="100%"
+            path={`file:///${fileId}`}
+            language={toMonacoLanguage(language)}
+            theme={theme}
+            value={realEditorMounted ? undefined : value}
+            loading={
+              <div className="flex h-full items-center justify-center bg-[#1E1E1E] text-xs text-content-secondary">
+                Initializing ASTROCODE Editor...
+              </div>
+            }
+            onChange={
+              realEditorMounted
+                ? undefined
+                : (nextVal) => onChange(nextVal ?? '')
+            }
+            onMount={handleMount}
+            options={{
+              readOnly,
+              lineNumbers: 'on',
+              autoIndent: 'full',
+              formatOnPaste: true,
+              minimap: { enabled: minimapEnabled },
+              fontSize,
+              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+              tabSize: 4,
+              insertSpaces: true,
+              automaticLayout: true,
+              scrollBeyondLastLine: false,
+              smoothScrolling: true,
+              find: {
+                addExtraSpaceOnTop: false,
+                autoFindInSelection: 'never',
+              },
+              padding: { top: 12 },
+            }}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center bg-[#1E1E1E] text-xs text-content-secondary">
+            Loading ASTROCODE Editor...
+          </div>
+        )}
       </div>
     );
   },
