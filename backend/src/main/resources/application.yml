@@ -79,11 +79,28 @@ app:
     api-key: ${AI_API_KEY:}
     api-url: ${AI_API_URL:}
     model: ${AI_MODEL:}
+    fallback-models: ${AI_FALLBACK_MODELS:gemini-3.1-flash-lite,gemini-3.6-flash}
+    free-tier-models: ${AI_FREE_TIER_MODELS:gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3-flash-preview,gemini-4-hydrogen,gemma-4}
+    verify-fallback-models: ${AI_VERIFY_FALLBACK_MODELS:true}
     connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:5000}
-    request-timeout-ms: ${AI_REQUEST_TIMEOUT_MS:30000}
+    request-timeout-ms: ${AI_REQUEST_TIMEOUT_MS:25000}
+    max-retries: ${AI_MAX_RETRIES:2}
+    retry-base-delay-ms: ${AI_RETRY_BASE_DELAY_MS:400}
+    retry-max-delay-ms: ${AI_RETRY_MAX_DELAY_MS:5000}
+    circuit-breaker-failure-threshold: ${AI_CB_FAILURE_THRESHOLD:4}
+    circuit-breaker-cooldown-ms: ${AI_CB_COOLDOWN_MS:30000}
     max-code-bytes: ${AI_MAX_CODE_BYTES:32768}
     max-prompt-bytes: ${AI_MAX_PROMPT_BYTES:8192}
-    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MIN:15}
+    max-context-bytes: ${AI_MAX_CONTEXT_BYTES:32768}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1024}
+    max-history-turns: ${AI_MAX_HISTORY_TURNS:6}
+    max-history-turn-chars: ${AI_MAX_HISTORY_TURN_CHARS:1500}
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MIN:10}
+    per-user-daily-limit: ${AI_USER_DAILY_LIMIT:100}
+    global-rate-limit-per-minute: ${AI_GLOBAL_RATE_LIMIT_PER_MIN:12}
+    global-daily-limit: ${AI_GLOBAL_DAILY_LIMIT:900}
+    max-concurrent-requests: ${AI_MAX_CONCURRENT_REQUESTS:4}
+    deduplication-window-ms: ${AI_DEDUP_WINDOW_MS:3000}
   github:
     client-id: ${GITHUB_CLIENT_ID:}
     client-secret: ${GITHUB_CLIENT_SECRET:}

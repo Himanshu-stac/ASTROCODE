@@ -48,7 +48,7 @@ public class AnthropicLLMProvider extends AbstractHttpLLMSupport {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
-        body.put("max_tokens", 1024);
+        body.put("max_tokens", boundedMaxOutputTokens());
         body.put("system", PromptBuilder.systemInstruction());
         body.put("messages", messages);
 

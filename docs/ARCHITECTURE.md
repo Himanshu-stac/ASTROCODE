@@ -134,13 +134,15 @@ DEVSYNC/
    - Backend exposes `WEBRTC_MODE` (`mesh` | `livekit`), `WEBRTC_MAX_MESH_PARTICIPANTS` (default `6`), and `LIVEKIT_URL`. When active call occupancy exceeds the mesh threshold or `mode=livekit`, the UI surfaces an SFU scaling indicator and an SFU adapter implementing `MediaTransportAdapter` can be swapped in without changing `MeetingStage` or `RoomWorkspacePage`.
 
 ## 7. Backend-Mediated AI Coding Assistant Architecture (Phase 9)
-1. **Provider Abstraction (`LLMProvider`)**:
-   - `AIService` routes prompts and IDE context exclusively on the server through configurable `LLMProvider` beans (`mock` local analyzer, `openai` / OpenAI-compatible `/v1/chat/completions`, `gemini` `:generateContent`, and `anthropic` `/v1/messages`).
-   - Provider API credentials (`AI_API_KEY`, `AI_API_URL`, `AI_PROVIDER`, `AI_MODEL`) remain strictly in backend environment variables and are never returned to the browser.
+1. **Provider Abstraction & Free-Tier Model Routing (`LLMProvider`)**:
+   - `AIService` routes prompts and IDE context exclusively on the server through configurable `LLMProvider` beans (`mock` local analyzer, `gemini` `:generateContent` defaulting to `gemini-3.5-flash-lite`, `openai` `/v1/chat/completions`, and `anthropic` `/v1/messages`).
+   - Provider API credentials (`AI_API_KEY`, `AI_API_URL`, `AI_PROVIDER`, `AI_MODEL`, `AI_FALLBACK_MODELS`, `AI_FREE_TIER_MODELS`) remain strictly in backend environment variables and are never returned to the browser.
+   - On transient HTTP `503`/`502`/`429`, `GeminiLLMProvider` applies bounded exponential backoff with jitter respecting upstream `Retry-After` headers, consults `AiCircuitBreakerRegistry`, verifies fallback candidates against the free-tier allowlist and cached `/models` capability catalog (`AI_VERIFY_FALLBACK_MODELS=true`), and safely routes to verified free-tier fallback models (`gemini-3.1-flash-lite`, `gemini-3.6-flash`).
 2. **Privacy & Context Minimization**:
-   - Requests pass only the active file basename (`PromptBuilder.sanitizeFileName`), language key, selected code (or bounded active-file snippet), optional compiler/execution error, and the last 6 conversation turns — never project metadata, collaborator identities, tokens, or unrelated files.
-3. **Abuse Protection & Persistence**:
-   - `AIService` enforces byte limits (`AI_MAX_CODE_BYTES`, `AI_MAX_PROMPT_BYTES`) and per-user sliding-window rate limits (`AI_RATE_LIMIT_PER_MIN`, `429 Too Many Requests`), while translating upstream `401`/`403`/network failures into sanitized `503 Service Unavailable` / `504 Gateway Timeout` errors and persisting conversations/messages in PostgreSQL (`V7__ai_conversations_and_messages.sql`).
+   - Requests pass only the active file basename (`PromptBuilder.sanitizeFileName`), language key, selected code (or bounded active-file snippet), optional compiler/execution error, and bounded conversation turns (`AI_MAX_HISTORY_TURNS`, `AI_MAX_HISTORY_TURN_CHARS`) — never project metadata, collaborator identities, tokens, or unrelated files.
+3. **Quota Protection, Telemetry & Persistence**:
+   - `AiQuotaManager` enforces per-user RPM (`AI_RATE_LIMIT_PER_MIN`), per-user daily RPD (`AI_USER_DAILY_LIMIT`), global RPM/RPD caps (`AI_GLOBAL_RATE_LIMIT_PER_MIN`, `AI_GLOBAL_DAILY_LIMIT`), max concurrent requests (`AI_MAX_CONCURRENT_REQUESTS`), in-flight duplicate submission locks, and bounded output tokens (`AI_MAX_OUTPUT_TOKENS`).
+   - `AiMetricsRegistry` records sanitized metrics (`GET /api/ai/metrics`) without logging secrets or source code, while conversations/messages persist in PostgreSQL (`V7__ai_conversations_and_messages.sql`).
 
 ## 8. GitHub OAuth & Repository Integration Architecture (Phase 10)
 1. **OAuth 2.0 CSRF & Server-Side Secret Protection**:

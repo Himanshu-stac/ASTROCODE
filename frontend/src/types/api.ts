@@ -391,6 +391,14 @@ export interface AiChatResponse {
   title: string;
   userMessage: AiMessage;
   assistantMessage: AiMessage;
+  fallbackUsed?: boolean;
+  retryCount?: number;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  totalTokens?: number | null;
+  userMinuteRemaining?: number | null;
+  userDailyRemaining?: number | null;
+  userDailyLimit?: number | null;
 }
 
 export interface AiProviderStatus {
@@ -399,6 +407,16 @@ export interface AiProviderStatus {
   externalConfigured: boolean;
   rateLimitPerMinute: number;
   maxCodeBytes: number;
+  maxPromptBytes?: number;
+  maxContextBytes?: number;
+  maxOutputTokens?: number;
+  fallbackModels?: string[];
+  circuitState?: string;
+  userMinuteRemaining?: number | null;
+  userDailyRemaining?: number | null;
+  userDailyLimit?: number | null;
+  globalDailyRemaining?: number | null;
+  globalDailyLimit?: number | null;
 }
 
 export type GitHubConnectionStatus = 'CONNECTED' | 'REVOKED' | 'DISCONNECTED';

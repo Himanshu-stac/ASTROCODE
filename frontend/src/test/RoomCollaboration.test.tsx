@@ -185,6 +185,16 @@ describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
       timestamp: '2026-12-02T00:00:00Z',
     });
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'fetchInterviews').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchCallParticipants').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchRtcConfig').mockResolvedValue({
+      mode: 'mesh',
+      maxMeshParticipants: 6,
+      sfuConfigured: false,
+      livekitUrl: null,
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+    });
 
     useAppStore.setState({
       sidebarCollapsed: false,
@@ -242,6 +252,11 @@ describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
 
     await waitFor(() => {
       expect(joinRoomSpy).toHaveBeenCalledWith({ inviteToken: 'abcdef1234567890' });
+      expect(screen.getByText('Sprint Review Room')).toBeInTheDocument();
+      expect(screen.getByTestId('monaco-mock')).toBeInTheDocument();
+    });
+    await act(async () => {
+      await Promise.resolve();
     });
 
     // Navigating back to dashboard and creating a room
@@ -264,6 +279,11 @@ describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
         description: sampleProject.description,
         visibility: 'PRIVATE',
       });
+      expect(screen.getByText('Sprint Review Room')).toBeInTheDocument();
+      expect(screen.getByTestId('monaco-mock')).toBeInTheDocument();
+    });
+    await act(async () => {
+      await Promise.resolve();
     });
   });
 
@@ -302,6 +322,13 @@ describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
     await waitFor(() => {
       expect(screen.getByText('Sprint Review Room')).toBeInTheDocument();
       expect(screen.getByText(/Alice Mercer created coding room/i)).toBeInTheDocument();
+      expect(screen.getByTestId('monaco-mock')).toBeInTheDocument();
+      expect(
+        MockWebSocket.instances.some((ws) => ws.url.includes(`/ws/rooms/${sampleRoom.id}`)),
+      ).toBe(true);
+    });
+    await act(async () => {
+      await Promise.resolve();
     });
 
     // Room WebSocket connects with JWT token
@@ -418,6 +445,13 @@ describe('ASTROCODE Coding Rooms & Real-Time Chat', () => {
     await waitFor(() => {
       expect(joinSpy).toHaveBeenCalledWith({ inviteToken: 'my-secret-invite' });
       expect(screen.getByText(/Read-only \(Viewer\)/i)).toBeInTheDocument();
+      expect(screen.getByTestId('monaco-mock')).toHaveAttribute('data-readonly', 'true');
+      expect(
+        MockWebSocket.instances.some((ws) => ws.url.includes(`/ws/rooms/${sampleRoom.id}`)),
+      ).toBe(true);
+    });
+    await act(async () => {
+      await Promise.resolve();
     });
 
     expect(screen.getByTestId('monaco-mock')).toHaveAttribute('data-readonly', 'true');

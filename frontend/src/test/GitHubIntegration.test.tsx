@@ -46,7 +46,7 @@ describe('ASTROCODE GitHub Integration UI', () => {
       });
     const disconnectSpy = vi.spyOn(api, 'disconnectGitHub').mockResolvedValue();
 
-    const { rerender } = render(
+    const { unmount } = render(
       <MemoryRouter>
         <GitHubSettingsCard />
       </MemoryRouter>,
@@ -68,7 +68,18 @@ describe('ASTROCODE GitHub Integration UI', () => {
       expect(screen.getByRole('button', { name: /Connect GitHub/i })).toBeInTheDocument();
     });
 
-    rerender(
+    unmount();
+    vi.spyOn(api, 'completeGitHubOAuthCallback').mockResolvedValue({
+      oauthConfigured: true,
+      connected: true,
+      status: 'CONNECTED',
+      githubUsername: 'octo-dev',
+      avatarUrl: null,
+      profileUrl: null,
+      scopes: 'repo',
+      connectedAt: '2026-12-02T10:00:00Z',
+    });
+    render(
       <MemoryRouter initialEntries={['/github/callback?code=abc&state=xyz']}>
         <Routes>
           <Route path="/github/callback" element={<GitHubCallbackPage />} />
@@ -76,6 +87,10 @@ describe('ASTROCODE GitHub Integration UI', () => {
         </Routes>
       </MemoryRouter>,
     );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Connected GitHub account @octo-dev/i)).toBeInTheDocument();
+    });
   });
 
   it('completes OAuth callback route cleanly without exposing secrets', async () => {

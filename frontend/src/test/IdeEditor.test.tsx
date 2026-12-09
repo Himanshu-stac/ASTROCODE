@@ -148,6 +148,15 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
       timestamp: '2026-12-02T00:00:00Z',
     });
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
+      provider: 'mock',
+      model: 'astrocode-local-advisor',
+      externalConfigured: false,
+      rateLimitPerMinute: 10,
+      maxCodeBytes: 32768,
+    });
+    vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([]);
 
     useAppStore.setState({
       sidebarCollapsed: false,
@@ -283,6 +292,7 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Polyglot IDE Lab')).toBeInTheDocument();
+      expect(screen.getByText('mock')).toBeInTheDocument();
     });
 
     // Theme & minimap toggles
@@ -303,14 +313,6 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
     });
     expect(screen.getByText(/src \/ solver\.py/i)).toBeInTheDocument();
 
-    vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
-      provider: 'mock',
-      model: 'astrocode-local-advisor',
-      externalConfigured: false,
-      rateLimitPerMinute: 15,
-      maxCodeBytes: 32768,
-    });
-    vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([]);
     vi.spyOn(api, 'sendAiChat').mockResolvedValue({
       conversationId: 'conv-1',
       title: 'Explain this class',
@@ -356,6 +358,9 @@ describe('ASTROCODE Phase 4 Monaco IDE Environment', () => {
 
     // Run button switches bottom panel to Output
     fireEvent.click(screen.getByRole('button', { name: /^Run$/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Accepted')).toBeInTheDocument();
+    });
     expect(screen.getAllByText(/OnlineCompiler\.io/i).length).toBeGreaterThanOrEqual(1);
 
     // Problems detection on unmatched brace

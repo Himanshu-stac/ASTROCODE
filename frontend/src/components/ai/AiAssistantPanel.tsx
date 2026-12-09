@@ -7,9 +7,11 @@ import {
   History,
   Loader2,
   Plus,
+  RotateCcw,
   Send,
   Sparkles,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import { useAiAssistant } from '../../hooks/useAiAssistant';
 import type { AiActionType } from '../../types/api';
@@ -57,13 +59,19 @@ export function AiAssistantPanel({
     activeConversationId,
     messages,
     loading,
+    loadingPhase,
     loadingHistory,
     error,
+    errorDetails,
+    canRetry,
+    lastResponseMeta,
     clearError,
     selectConversation,
     startNewConversation,
     removeConversation,
     sendPrompt,
+    cancelRequest,
+    retryLastRequest,
   } = useAiAssistant({
     projectId,
     fileName,
@@ -75,6 +83,7 @@ export function AiAssistantPanel({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     const trimmed = prompt.trim();
     if (!trimmed && selectedAction === 'CHAT') return;
     setPrompt('');
@@ -186,6 +195,31 @@ export function AiAssistantPanel({
             {selectedCode.trim().slice(0, 220)}
           </pre>
         )}
+        {(status?.userMinuteRemaining !== undefined && status?.userMinuteRemaining !== null) ||
+        (status?.userDailyRemaining !== undefined && status?.userDailyRemaining !== null) ? (
+          <div
+            data-testid="ai-quota-status"
+            className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-border-subtle/60 pt-1 text-[10px] text-content-muted"
+          >
+            <span>
+              Quota:{' '}
+              <strong className="font-mono text-content-secondary">
+                {status?.userMinuteRemaining ?? status?.rateLimitPerMinute}/{status?.rateLimitPerMinute}
+              </strong>
+              {' '}rpm
+              {status?.userDailyRemaining !== undefined &&
+              status?.userDailyRemaining !== null &&
+              status?.userDailyLimit
+                ? ` • ${status.userDailyRemaining}/${status.userDailyLimit} today`
+                : ''}
+            </span>
+            {status?.circuitState && status.circuitState !== 'CLOSED' && (
+              <Badge variant="warning" className="font-mono text-[9px]">
+                Cooldown ({status.circuitState})
+              </Badge>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Collapsible Conversation History Drawer */}
@@ -260,15 +294,32 @@ export function AiAssistantPanel({
       {error && (
         <div
           role="alert"
-          className="mb-2 flex items-start justify-between gap-2 rounded-md border border-status-error/40 bg-status-error/10 p-2 text-[11px] text-status-error"
+          className={`mb-2 flex items-start justify-between gap-2 rounded-md border p-2 text-[11px] ${
+            errorDetails?.kind === 'cancelled'
+              ? 'border-border-subtle bg-canvas text-content-secondary'
+              : 'border-status-error/40 bg-status-error/10 text-status-error'
+          }`}
         >
           <span className="flex items-start gap-1.5">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{error}</span>
           </span>
-          <button type="button" onClick={clearError} className="shrink-0 underline">
-            Dismiss
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {canRetry && (
+              <button
+                type="button"
+                onClick={() => void retryLastRequest()}
+                aria-label="Retry AI request"
+                className="inline-flex items-center gap-1 font-medium underline hover:opacity-80"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Retry</span>
+              </button>
+            )}
+            <button type="button" onClick={clearError} className="underline hover:opacity-80">
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -306,8 +357,14 @@ export function AiAssistantPanel({
                   {!isUser && msg.provider && (
                     <span className="font-mono text-[10px] text-content-muted">
                       {msg.provider}
+                      {msg.model ? ` • ${msg.model}` : ''}
                       {msg.latencyMs ? ` • ${msg.latencyMs}ms` : ''}
                     </span>
+                  )}
+                  {!isUser && lastResponseMeta?.fallbackUsed && messages[messages.length - 1]?.id === msg.id && (
+                    <Badge variant="warning" className="font-mono text-[9px]">
+                      fallback
+                    </Badge>
                   )}
                   {!isUser && (
                     <button
@@ -335,10 +392,25 @@ export function AiAssistantPanel({
         {loading && (
           <div
             data-testid="ai-loading-indicator"
-            className="flex items-center gap-2 rounded-md border border-border-subtle bg-canvas px-3 py-2 text-[11px] text-content-secondary"
+            className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-canvas px-3 py-2 text-[11px] text-content-secondary"
           >
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-primary" />
-            <span>Analyzing code context...</span>
+            <span className="flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-primary" />
+              <span>
+                {loadingPhase === 'generating'
+                  ? 'Generating AI response...'
+                  : 'Analyzing code context...'}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={cancelRequest}
+              aria-label="Cancel AI request"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle px-1.5 py-0.5 text-[10px] text-content-secondary hover:border-status-error/50 hover:text-status-error"
+            >
+              <XCircle className="h-3 w-3" />
+              <span>Cancel</span>
+            </button>
           </div>
         )}
       </div>

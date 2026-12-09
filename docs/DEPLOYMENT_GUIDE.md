@@ -21,7 +21,7 @@
    - `CORS_ALLOWED_ORIGINS`: Exact production origin (e.g., `https://devsync.example.com`).
 3. Configure external integrations as needed:
    - **Code Execution**: **OnlineCompiler.io API** is the sole execution provider: set `ONLINECOMPILER_API_KEY` (required for live runs) and optional `ONLINECOMPILER_API_URL`, `ONLINECOMPILER_JAVA_COMPILER`, `ONLINECOMPILER_PYTHON_COMPILER`, `ONLINECOMPILER_C_COMPILER`, `ONLINECOMPILER_CPP_COMPILER`.
-   - **AI Assistant**: `AI_PROVIDER` (`mock` | `openai` | `gemini` | `anthropic`), `AI_API_KEY`, `AI_MODEL`, optional `AI_API_URL`.
+   - **AI Assistant**: `AI_PROVIDER` (`mock` | `openai` | `gemini` | `anthropic`), `AI_API_KEY`, primary `AI_MODEL=gemini-3.5-flash-lite`, verified free-tier `AI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash`, `AI_VERIFY_FALLBACK_MODELS=true`, bounded rate/quota caps (`AI_RATE_LIMIT_PER_MIN=10`, `AI_USER_DAILY_LIMIT=100`, `AI_GLOBAL_RATE_LIMIT_PER_MIN=12`, `AI_GLOBAL_DAILY_LIMIT=900`, `AI_MAX_CONCURRENT_REQUESTS=4`), and `AI_MAX_OUTPUT_TOKENS=1024`. Optional `AI_API_URL` overrides the upstream base URL. Keep billing disabled on Google AI Studio to remain strictly on the free tier.
    - **GitHub OAuth**: Register a GitHub OAuth App with callback `https://astrocode.example.com/github/callback` and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI`, and `GITHUB_SCOPES=repo`.
    - **WebRTC NAT Traversal / SFU**: Set `WEBRTC_STUN_URL`, `WEBRTC_TURN_URL` (`turns:...`), `WEBRTC_TURN_USERNAME`, `WEBRTC_TURN_CREDENTIAL`, and optional `WEBRTC_MODE=livekit` + `LIVEKIT_URL`.
 
@@ -84,7 +84,7 @@ ASTROCODE includes ready-to-use Blueprint and Edge configs: [render.yaml](file:/
    - `DB_SSLMODE=verify-full` and `DB_SSL_FACTORY=org.postgresql.ssl.DefaultJavaSSLFactory`
    - `ONLINECOMPILER_API_KEY`: Your OnlineCompiler.io API key
    - `CORS_ALLOWED_ORIGINS`: Temporary placeholder (update immediately after Netlify gives your live URL, e.g., `https://astrocode.netlify.app`)
-   - Optional: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (`https://<your-site>.netlify.app/github/callback`), `AI_PROVIDER`, `AI_API_KEY`
+   - Optional: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_REDIRECT_URI` (`https://<your-site>.netlify.app/github/callback`), `AI_PROVIDER=gemini`, `AI_MODEL=gemini-3.5-flash-lite`, `AI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3.6-flash`, `AI_API_KEY` (stored only in Render backend env; keep AI Studio billing off for free-tier safety)
 5. Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"UP","service":"astrocode-backend","database":"UP"}`.
 
 ### Step 3: Deploy Frontend on Netlify

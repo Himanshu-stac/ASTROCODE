@@ -48,7 +48,25 @@ services:
       - key: EXECUTION_RATE_LIMIT_PER_MIN
         value: "20"
       - key: AI_PROVIDER
-        value: mock
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_FALLBACK_MODELS
+        value: gemini-3.1-flash-lite,gemini-3.6-flash
+      - key: AI_VERIFY_FALLBACK_MODELS
+        value: "true"
+      - key: AI_RATE_LIMIT_PER_MIN
+        value: "10"
+      - key: AI_USER_DAILY_LIMIT
+        value: "100"
+      - key: AI_GLOBAL_RATE_LIMIT_PER_MIN
+        value: "12"
+      - key: AI_GLOBAL_DAILY_LIMIT
+        value: "900"
+      - key: AI_MAX_CONCURRENT_REQUESTS
+        value: "4"
+      - key: AI_MAX_OUTPUT_TOKENS
+        value: "1024"
       - key: AI_API_KEY
         sync: false
       - key: GITHUB_CLIENT_ID

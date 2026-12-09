@@ -312,6 +312,7 @@ describe('WebRTC audio/video meeting workflow', () => {
       files: useProjectStore.getState().files,
     });
     vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchCallParticipants').mockResolvedValue([]);
     vi.spyOn(api, 'fetchRtcConfig').mockResolvedValue({
       mode: 'mesh',
       maxMeshParticipants: 6,

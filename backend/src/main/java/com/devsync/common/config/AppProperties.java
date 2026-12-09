@@ -325,11 +325,29 @@ public class AppProperties {
         private String apiKey = "";
         private String apiUrl = "";
         private String model = "";
+        private String fallbackModels = "gemini-3.1-flash-lite,gemini-3.6-flash";
+        private String freeTierModels =
+            "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3-flash-preview,gemini-4-hydrogen,gemma-4";
+        private boolean verifyFallbackModels = true;
         private int connectTimeoutMs = 5000;
-        private int requestTimeoutMs = 30000;
+        private int requestTimeoutMs = 25000;
+        private int maxRetries = 2;
+        private long retryBaseDelayMs = 400L;
+        private long retryMaxDelayMs = 5000L;
+        private int circuitBreakerFailureThreshold = 4;
+        private long circuitBreakerCooldownMs = 30000L;
         private int maxCodeBytes = 32768;
         private int maxPromptBytes = 8192;
-        private int rateLimitPerMinute = 15;
+        private int maxContextBytes = 32768;
+        private int maxOutputTokens = 1024;
+        private int maxHistoryTurns = 6;
+        private int maxHistoryTurnChars = 1500;
+        private int rateLimitPerMinute = 10;
+        private int perUserDailyLimit = 100;
+        private int globalRateLimitPerMinute = 12;
+        private int globalDailyLimit = 900;
+        private int maxConcurrentRequests = 4;
+        private long deduplicationWindowMs = 3000L;
 
         public String getProvider() {
             return provider;
@@ -363,6 +381,30 @@ public class AppProperties {
             this.model = model;
         }
 
+        public String getFallbackModels() {
+            return fallbackModels;
+        }
+
+        public void setFallbackModels(String fallbackModels) {
+            this.fallbackModels = fallbackModels;
+        }
+
+        public String getFreeTierModels() {
+            return freeTierModels;
+        }
+
+        public void setFreeTierModels(String freeTierModels) {
+            this.freeTierModels = freeTierModels;
+        }
+
+        public boolean isVerifyFallbackModels() {
+            return verifyFallbackModels;
+        }
+
+        public void setVerifyFallbackModels(boolean verifyFallbackModels) {
+            this.verifyFallbackModels = verifyFallbackModels;
+        }
+
         public int getConnectTimeoutMs() {
             return connectTimeoutMs;
         }
@@ -377,6 +419,46 @@ public class AppProperties {
 
         public void setRequestTimeoutMs(int requestTimeoutMs) {
             this.requestTimeoutMs = requestTimeoutMs;
+        }
+
+        public int getMaxRetries() {
+            return maxRetries;
+        }
+
+        public void setMaxRetries(int maxRetries) {
+            this.maxRetries = maxRetries;
+        }
+
+        public long getRetryBaseDelayMs() {
+            return retryBaseDelayMs;
+        }
+
+        public void setRetryBaseDelayMs(long retryBaseDelayMs) {
+            this.retryBaseDelayMs = retryBaseDelayMs;
+        }
+
+        public long getRetryMaxDelayMs() {
+            return retryMaxDelayMs;
+        }
+
+        public void setRetryMaxDelayMs(long retryMaxDelayMs) {
+            this.retryMaxDelayMs = retryMaxDelayMs;
+        }
+
+        public int getCircuitBreakerFailureThreshold() {
+            return circuitBreakerFailureThreshold;
+        }
+
+        public void setCircuitBreakerFailureThreshold(int circuitBreakerFailureThreshold) {
+            this.circuitBreakerFailureThreshold = circuitBreakerFailureThreshold;
+        }
+
+        public long getCircuitBreakerCooldownMs() {
+            return circuitBreakerCooldownMs;
+        }
+
+        public void setCircuitBreakerCooldownMs(long circuitBreakerCooldownMs) {
+            this.circuitBreakerCooldownMs = circuitBreakerCooldownMs;
         }
 
         public int getMaxCodeBytes() {
@@ -395,12 +477,84 @@ public class AppProperties {
             this.maxPromptBytes = maxPromptBytes;
         }
 
+        public int getMaxContextBytes() {
+            return maxContextBytes;
+        }
+
+        public void setMaxContextBytes(int maxContextBytes) {
+            this.maxContextBytes = maxContextBytes;
+        }
+
+        public int getMaxOutputTokens() {
+            return maxOutputTokens;
+        }
+
+        public void setMaxOutputTokens(int maxOutputTokens) {
+            this.maxOutputTokens = maxOutputTokens;
+        }
+
+        public int getMaxHistoryTurns() {
+            return maxHistoryTurns;
+        }
+
+        public void setMaxHistoryTurns(int maxHistoryTurns) {
+            this.maxHistoryTurns = maxHistoryTurns;
+        }
+
+        public int getMaxHistoryTurnChars() {
+            return maxHistoryTurnChars;
+        }
+
+        public void setMaxHistoryTurnChars(int maxHistoryTurnChars) {
+            this.maxHistoryTurnChars = maxHistoryTurnChars;
+        }
+
         public int getRateLimitPerMinute() {
             return rateLimitPerMinute;
         }
 
         public void setRateLimitPerMinute(int rateLimitPerMinute) {
             this.rateLimitPerMinute = rateLimitPerMinute;
+        }
+
+        public int getPerUserDailyLimit() {
+            return perUserDailyLimit;
+        }
+
+        public void setPerUserDailyLimit(int perUserDailyLimit) {
+            this.perUserDailyLimit = perUserDailyLimit;
+        }
+
+        public int getGlobalRateLimitPerMinute() {
+            return globalRateLimitPerMinute;
+        }
+
+        public void setGlobalRateLimitPerMinute(int globalRateLimitPerMinute) {
+            this.globalRateLimitPerMinute = globalRateLimitPerMinute;
+        }
+
+        public int getGlobalDailyLimit() {
+            return globalDailyLimit;
+        }
+
+        public void setGlobalDailyLimit(int globalDailyLimit) {
+            this.globalDailyLimit = globalDailyLimit;
+        }
+
+        public int getMaxConcurrentRequests() {
+            return maxConcurrentRequests;
+        }
+
+        public void setMaxConcurrentRequests(int maxConcurrentRequests) {
+            this.maxConcurrentRequests = maxConcurrentRequests;
+        }
+
+        public long getDeduplicationWindowMs() {
+            return deduplicationWindowMs;
+        }
+
+        public void setDeduplicationWindowMs(long deduplicationWindowMs) {
+            this.deduplicationWindowMs = deduplicationWindowMs;
         }
     }
 

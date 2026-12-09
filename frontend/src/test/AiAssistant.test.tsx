@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiAssistantPanel } from '../components/ai/AiAssistantPanel';
 import * as api from '../lib/api';
@@ -12,6 +13,9 @@ describe('ASTROCODE AI Assistant Panel', () => {
       externalConfigured: true,
       rateLimitPerMinute: 15,
       maxCodeBytes: 32768,
+      userMinuteRemaining: 14,
+      userDailyRemaining: 99,
+      userDailyLimit: 100,
     });
     vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([
       {
@@ -166,5 +170,103 @@ describe('ASTROCODE AI Assistant Panel', () => {
     await waitFor(() => {
       expect(deleteSpy).toHaveBeenCalledWith('conv-prev');
     });
+  });
+
+  it('shows friendly HTTP 429/503 messages with Retry, prevents duplicates, and supports Cancel', async () => {
+    const raw429 = new AxiosError(
+      'Request failed with status code 429',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'retry-after': '12' },
+        config: { headers: new AxiosHeaders() },
+        data: {},
+      },
+    );
+
+    const sendSpy = vi
+      .spyOn(api, 'sendAiChat')
+      .mockRejectedValueOnce(raw429)
+      .mockResolvedValueOnce({
+        conversationId: 'conv-recovered',
+        title: 'Explain code',
+        fallbackUsed: true,
+        retryCount: 1,
+        userMinuteRemaining: 13,
+        userDailyRemaining: 98,
+        userDailyLimit: 100,
+        userMessage: {
+          id: 'u-rec',
+          role: 'USER',
+          actionType: 'CHAT',
+          content: 'Why did this fail?',
+          language: 'java',
+          fileName: 'Main.java',
+          selectionSnippet: null,
+          provider: null,
+          model: null,
+          latencyMs: null,
+          createdAt: '2026-12-09T10:00:00Z',
+        },
+        assistantMessage: {
+          id: 'a-rec',
+          role: 'ASSISTANT',
+          actionType: 'CHAT',
+          content: 'Recovered via free-tier fallback model.',
+          language: 'java',
+          fileName: 'Main.java',
+          selectionSnippet: null,
+          provider: 'gemini',
+          model: 'gemini-3.1-flash-lite',
+          latencyMs: 88,
+          createdAt: '2026-12-09T10:00:01Z',
+        },
+      });
+
+    render(<AiAssistantPanel projectId="proj-1" fileName="Main.java" language="java" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-quota-status')).toHaveTextContent('14/15');
+    });
+
+    // Trigger 429 -> displays human-readable message (no raw Axios status error) + Retry button
+    fireEvent.change(screen.getByLabelText(/AI assistant prompt/i), {
+      target: { value: 'Why did this fail?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send AI prompt/i }));
+
+    await waitFor(() => {
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(/wait 12 seconds before retrying/i);
+      expect(alert).not.toHaveTextContent(/Request failed with status code/i);
+      expect(screen.getByRole('button', { name: /Retry AI request/i })).toBeInTheDocument();
+    });
+
+    // Click Retry -> recovers via fallback model & updates remaining quota
+    fireEvent.click(screen.getByRole('button', { name: /Retry AI request/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Recovered via free-tier fallback model.')).toBeInTheDocument();
+      expect(screen.getByText('fallback')).toBeInTheDocument();
+      expect(screen.getByTestId('ai-quota-status')).toHaveTextContent('13/15');
+    });
+
+    // Rapid duplicate submit & Cancel flow
+    sendSpy.mockImplementation(() => new Promise(() => undefined));
+    const abortSpy = vi.spyOn(api, 'abortPendingAiChat').mockReturnValue(true);
+
+    const input = screen.getByLabelText(/AI assistant prompt/i);
+    fireEvent.change(input, { target: { value: 'Slow pending prompt' } });
+    fireEvent.click(screen.getByRole('button', { name: /Send AI prompt/i }));
+    // Second rapid click while loading must not invoke sendAiChat again
+    fireEvent.click(screen.getByRole('button', { name: /Send AI prompt/i }));
+    expect(sendSpy).toHaveBeenCalledTimes(3);
+
+    fireEvent.click(screen.getByRole('button', { name: /Cancel AI request/i }));
+    expect(abortSpy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('ai-loading-indicator')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/AI request cancelled/i);
   });
 });

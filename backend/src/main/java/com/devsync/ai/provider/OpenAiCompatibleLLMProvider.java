@@ -50,6 +50,7 @@ public class OpenAiCompatibleLLMProvider extends AbstractHttpLLMSupport {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("temperature", 0.2);
+        body.put("max_tokens", boundedMaxOutputTokens());
         body.put("messages", messages);
 
         long start = System.currentTimeMillis();

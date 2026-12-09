@@ -243,11 +243,14 @@ Loads linked repository branch list + recent commit history, switches active bra
 ## Phase 9 Endpoints (AI Coding Assistant)
 
 ### `GET /api/ai/status`
-Returns active backend AI configuration metadata (`provider`, `model`, `externalConfigured`, `rateLimitPerMinute`, `maxCodeBytes`) without exposing secrets.
+Returns active backend AI configuration metadata (`provider`, `model`, `externalConfigured`, `rateLimitPerMinute`, `maxCodeBytes`, `maxPromptBytes`, `maxContextBytes`, `maxOutputTokens`, `fallbackModels`, `circuitState`, and authenticated user/global remaining quota counts) without exposing secrets.
+
+### `GET /api/ai/metrics`
+Returns sanitized in-memory AI reliability telemetry (`totalRequests`, `successfulRequests`, `failedRequests`, `rateLimitedRequests`, `circuitBreakerRejections`, `retryAttempts`, `fallbackAttempts`, `timeoutFailures`, `duplicateRejections`, `averageLatencyMs`, token totals, and per-model circuit breaker snapshots) without prompts, source code, user PII, or API keys.
 
 ### `POST /api/ai/chat`, `POST /api/ai/explain`, & `POST /api/ai/review`
 Submits an AI coding request (`conversationId`, optional `projectId`, `actionType`: `CHAT`, `EXPLAIN_CODE`, `FIND_BUGS`, `SUGGEST_FIX`, `GENERATE_CODE`, `OPTIMIZE_CODE`, `TIME_COMPLEXITY`, `SPACE_COMPLEXITY`, `GENERATE_TESTS`, `EXPLAIN_ERROR`, `REVIEW_QUALITY`, `prompt`, `language`, `fileName`, `selectedCode`, `fileContent`, `compilationError`) to the configured `LLMProvider` and persists user + assistant `AIMessage` records.
-- **Auth & Limits**: Bearer JWT required; enforces project membership if `projectId` provided (`403 Forbidden`), input limits (`400 Bad Request`), per-user rate limit (`429 Too Many Requests`), and sanitized provider errors (`503` / `504`).
+- **Auth & Limits**: Bearer JWT required; enforces project membership if `projectId` provided (`403 Forbidden`), prompt/code/combined-context/output-token caps (`400 Bad Request`), per-user & global RPM/daily/concurrency/in-flight-duplicate quotas (`429 Too Many Requests` with `Retry-After`), circuit-breaker protection & bounded backoff retries/free-tier model fallback (`503 Service Unavailable`), and bounded HTTP timeouts (`504 Gateway Timeout`).
 
 ### `GET /api/ai/conversations`, `GET /api/ai/conversations/{id}`, & `DELETE /api/ai/conversations/{id}`
 Lists the user's latest 25 persisted AI conversations (optionally filtered by `projectId`), fetches full chronological `AIMessage` history, or deletes an owned conversation.

@@ -94,6 +94,14 @@ describe('ASTROCODE OnlineCompiler.io Code Execution UI', () => {
       timestamp: '2026-12-02T00:00:00Z',
     });
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
+      provider: 'mock',
+      model: 'astrocode-local-advisor',
+      externalConfigured: false,
+      rateLimitPerMinute: 10,
+      maxCodeBytes: 32768,
+    });
+    vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([]);
 
     useAppStore.setState({
       sidebarCollapsed: false,

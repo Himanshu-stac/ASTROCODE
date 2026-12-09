@@ -190,6 +190,26 @@ describe('ASTROCODE Dashboard & File Explorer', () => {
     });
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
     vi.spyOn(api, 'fetchRooms').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchInterviews').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
+      provider: 'mock',
+      model: 'astrocode-local-advisor',
+      externalConfigured: false,
+      rateLimitPerMinute: 10,
+      maxCodeBytes: 32768,
+    });
+    vi.spyOn(api, 'fetchAiConversations').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchGitHubStatus').mockResolvedValue({
+      oauthConfigured: true,
+      connected: false,
+      status: 'DISCONNECTED',
+      githubUsername: null,
+      avatarUrl: null,
+      profileUrl: null,
+      scopes: null,
+      connectedAt: null,
+    });
 
     useAppStore.setState({
       sidebarCollapsed: false,

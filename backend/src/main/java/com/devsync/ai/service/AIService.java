@@ -5,7 +5,9 @@ import com.devsync.ai.dto.AIChatResponse;
 import com.devsync.ai.dto.AIConversationDetailDto;
 import com.devsync.ai.dto.AIConversationSummaryDto;
 import com.devsync.ai.dto.AIMessageDto;
+import com.devsync.ai.dto.AIMetricsDto;
 import com.devsync.ai.dto.AIStatusDto;
+import com.devsync.ai.exception.AiProviderTimeoutException;
 import com.devsync.ai.exception.AiProviderUnavailableException;
 import com.devsync.ai.model.AIActionType;
 import com.devsync.ai.model.AIConversation;
@@ -22,20 +24,21 @@ import com.devsync.auth.repository.UserRepository;
 import com.devsync.common.config.AppProperties;
 import com.devsync.common.exception.BadRequestException;
 import com.devsync.common.exception.ResourceNotFoundException;
-import com.devsync.execution.exception.RateLimitExceededException;
 import com.devsync.project.model.Project;
 import com.devsync.project.service.ProjectAuthorizationService;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AIService {
 
-    private static final int MAX_HISTORY_TURNS = 6;
+    private static final Logger log = LoggerFactory.getLogger(AIService.class);
     private static final int MAX_STORED_SNIPPET_CHARS = 1200;
 
     private final Map<String, LLMProvider> providers;
@@ -52,7 +55,9 @@ public class AIService {
     private final UserRepository userRepository;
     private final ProjectAuthorizationService projectAuthorizationService;
     private final AppProperties appProperties;
-    private final ConcurrentHashMap<UUID, Deque<Instant>> rateLimitWindows = new ConcurrentHashMap<>();
+    private final AiQuotaManager quotaManager;
+    private final AiCircuitBreakerRegistry circuitBreakerRegistry;
+    private final AiMetricsRegistry metricsRegistry;
 
     public AIService(
         List<LLMProvider> providerList,
@@ -60,7 +65,10 @@ public class AIService {
         AIMessageRepository messageRepository,
         UserRepository userRepository,
         ProjectAuthorizationService projectAuthorizationService,
-        AppProperties appProperties
+        AppProperties appProperties,
+        AiQuotaManager quotaManager,
+        AiCircuitBreakerRegistry circuitBreakerRegistry,
+        AiMetricsRegistry metricsRegistry
     ) {
         this.providers = providerList.stream()
             .collect(Collectors.toMap(p -> p.getName().toLowerCase(Locale.ROOT), Function.identity()));
@@ -69,31 +77,62 @@ public class AIService {
         this.userRepository = userRepository;
         this.projectAuthorizationService = projectAuthorizationService;
         this.appProperties = appProperties;
+        this.quotaManager = quotaManager;
+        this.circuitBreakerRegistry = circuitBreakerRegistry;
+        this.metricsRegistry = metricsRegistry;
     }
 
     @Transactional(readOnly = true)
     public AIStatusDto getStatus() {
+        return getStatus(null);
+    }
+
+    @Transactional(readOnly = true)
+    public AIStatusDto getStatus(UUID userId) {
         LLMProvider provider = resolveConfiguredProvider();
         AppProperties.Ai cfg = appProperties.getAi();
-        String model = cfg.getModel() != null && !cfg.getModel().isBlank()
-            ? cfg.getModel().trim()
-            : provider.getDefaultModel();
+        String model = resolvePrimaryModel(provider, cfg);
         boolean externalConfigured = !"mock".equals(provider.getName())
             && cfg.getApiKey() != null
             && !cfg.getApiKey().isBlank();
+        List<String> fallbackModels = "gemini".equals(provider.getName())
+            ? parseVerifiedFallbacks(cfg, model)
+            : List.of();
+        String circuitState = circuitBreakerRegistry.getEffectiveState(provider.getName() + ":" + model).name();
+        AiQuotaManager.QuotaSnapshot quota = quotaManager.snapshotForUser(userId);
+
         return new AIStatusDto(
             provider.getName(),
             model,
             externalConfigured,
-            Math.max(1, cfg.getRateLimitPerMinute()),
-            Math.max(1024, cfg.getMaxCodeBytes())
+            quota.userMinuteLimit(),
+            Math.max(1024, cfg.getMaxCodeBytes()),
+            Math.max(512, cfg.getMaxPromptBytes()),
+            Math.max(1024, cfg.getMaxContextBytes()),
+            Math.max(128, Math.min(4096, cfg.getMaxOutputTokens())),
+            fallbackModels,
+            circuitState,
+            quota.userMinuteRemaining(),
+            quota.userDailyRemaining(),
+            quota.userDailyLimit(),
+            quota.globalDailyRemaining(),
+            quota.globalDailyLimit()
+        );
+    }
+
+    public AIMetricsDto getMetrics() {
+        LLMProvider provider = resolveConfiguredProvider();
+        String model = resolvePrimaryModel(provider, appProperties.getAi());
+        return new AIMetricsDto(
+            provider.getName(),
+            model,
+            metricsRegistry.snapshot(),
+            circuitBreakerRegistry.snapshotAll()
         );
     }
 
     @Transactional
     public AIChatResponse chat(UUID userId, AIChatRequest request) {
-        enforceRateLimit(userId);
-
         AIActionType action = request.actionType() != null ? request.actionType() : AIActionType.CHAT;
         String prompt = request.prompt() != null ? request.prompt().trim() : "";
         String selectedCode = normalizeBoundedCode(request.selectedCode());
@@ -105,96 +144,139 @@ public class AIService {
         if (prompt.isEmpty() && selectedCode == null && fileContext == null && compileErr == null) {
             throw new BadRequestException("Provide a prompt, code snippet, or compilation error for the AI assistant");
         }
+
         AppProperties.Ai cfg = appProperties.getAi();
-        if (prompt.getBytes(StandardCharsets.UTF_8).length > cfg.getMaxPromptBytes()) {
+        int maxPromptBytes = Math.max(512, cfg.getMaxPromptBytes());
+        if (prompt.getBytes(StandardCharsets.UTF_8).length > maxPromptBytes) {
             throw new BadRequestException(
-                "Prompt exceeds maximum limit of " + cfg.getMaxPromptBytes() + " bytes"
+                "Prompt exceeds maximum limit of " + maxPromptBytes + " bytes"
             );
         }
+
+        enforceCombinedContextBound(cfg, prompt, selectedCode, fileContext, compileErr);
 
         String effectivePrompt = prompt.isEmpty() ? action.getDescription() : prompt;
-
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        AIConversation conversation;
-        List<LLMRequest.ConversationTurn> historyTurns = List.of();
-        if (request.conversationId() != null) {
-            conversation = conversationRepository.findByIdWithMessages(request.conversationId())
-                .orElseThrow(() -> new ResourceNotFoundException("AI conversation not found"));
-            if (!conversation.getUser().getId().equals(userId)) {
-                throw new AccessDeniedException("You do not have permission to access this AI conversation");
-            }
-            List<AIMessage> existing = conversation.getMessages();
-            int startIdx = Math.max(0, existing.size() - MAX_HISTORY_TURNS);
-            historyTurns = existing.subList(startIdx, existing.size()).stream()
-                .map(m -> new LLMRequest.ConversationTurn(m.getRole().name(), m.getContent()))
-                .toList();
-        } else {
-            Project project = null;
-            if (request.projectId() != null) {
-                project = projectAuthorizationService.requireMembership(request.projectId(), userId).getProject();
-            }
-            LLMProvider configured = resolveConfiguredProvider();
-            conversation = new AIConversation();
-            conversation.setUser(user);
-            conversation.setProject(project);
-            conversation.setTitle(buildTitle(action, effectivePrompt, sanitizedFileName));
-            conversation.setProvider(configured.getName());
-            conversation.setModel(
-                cfg.getModel() != null && !cfg.getModel().isBlank()
-                    ? cfg.getModel().trim()
-                    : configured.getDefaultModel()
-            );
-            conversation = conversationRepository.save(conversation);
-        }
-
-        // Send ONLY minimal coding context to provider — never project member lists, room metadata, or user PII
-        LLMProvider provider = resolveConfiguredProvider();
-        LLMResponse llmResponse = provider.generate(new LLMRequest(
+        String requestSignature = hashRequestSignature(
+            request.conversationId(),
+            request.projectId(),
             action,
             effectivePrompt,
-            language,
-            sanitizedFileName,
-            selectedCode,
-            fileContext,
-            compileErr,
-            historyTurns
-        ));
-
-        AIMessage userMsg = new AIMessage();
-        userMsg.setConversation(conversation);
-        userMsg.setRole(AIRole.USER);
-        userMsg.setActionType(action);
-        userMsg.setContent(effectivePrompt);
-        userMsg.setLanguage(language);
-        userMsg.setFileName(sanitizedFileName);
-        userMsg.setSelectionSnippet(truncateSnippet(selectedCode != null ? selectedCode : fileContext));
-        userMsg = messageRepository.save(userMsg);
-
-        AIMessage assistantMsg = new AIMessage();
-        assistantMsg.setConversation(conversation);
-        assistantMsg.setRole(AIRole.ASSISTANT);
-        assistantMsg.setActionType(action);
-        assistantMsg.setContent(llmResponse.content());
-        assistantMsg.setLanguage(language);
-        assistantMsg.setFileName(sanitizedFileName);
-        assistantMsg.setProvider(llmResponse.provider());
-        assistantMsg.setModel(llmResponse.model());
-        assistantMsg.setLatencyMs(llmResponse.latencyMs());
-        assistantMsg = messageRepository.save(assistantMsg);
-
-        conversation.setProvider(llmResponse.provider());
-        conversation.setModel(llmResponse.model());
-        conversation.touch();
-        conversationRepository.save(conversation);
-
-        return new AIChatResponse(
-            conversation.getId(),
-            conversation.getTitle(),
-            toMessageDto(userMsg),
-            toMessageDto(assistantMsg)
+            selectedCode != null ? selectedCode : fileContext,
+            compileErr
         );
+
+        try (AiQuotaManager.QuotaLease ignoredLease = quotaManager.acquire(userId, requestSignature)) {
+            User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+            AIConversation conversation;
+            List<LLMRequest.ConversationTurn> historyTurns = List.of();
+            if (request.conversationId() != null) {
+                conversation = conversationRepository.findByIdWithMessages(request.conversationId())
+                    .orElseThrow(() -> new ResourceNotFoundException("AI conversation not found"));
+                if (!conversation.getUser().getId().equals(userId)) {
+                    throw new AccessDeniedException("You do not have permission to access this AI conversation");
+                }
+                List<AIMessage> existing = conversation.getMessages();
+                int maxTurns = Math.max(0, Math.min(12, cfg.getMaxHistoryTurns()));
+                int maxTurnChars = Math.max(200, cfg.getMaxHistoryTurnChars());
+                int startIdx = Math.max(0, existing.size() - maxTurns);
+                historyTurns = existing.subList(startIdx, existing.size()).stream()
+                    .map(m -> new LLMRequest.ConversationTurn(m.getRole().name(), clampHistoryContent(m.getContent(), maxTurnChars)))
+                    .toList();
+            } else {
+                Project project = null;
+                if (request.projectId() != null) {
+                    project = projectAuthorizationService.requireMembership(request.projectId(), userId).getProject();
+                }
+                LLMProvider configured = resolveConfiguredProvider();
+                conversation = new AIConversation();
+                conversation.setUser(user);
+                conversation.setProject(project);
+                conversation.setTitle(buildTitle(action, effectivePrompt, sanitizedFileName));
+                conversation.setProvider(configured.getName());
+                conversation.setModel(resolvePrimaryModel(configured, cfg));
+                conversation = conversationRepository.save(conversation);
+            }
+
+            // Send ONLY minimal coding context to provider — never project member lists, room metadata, or user PII
+            LLMProvider provider = resolveConfiguredProvider();
+            String primaryModel = resolvePrimaryModel(provider, cfg);
+            metricsRegistry.recordAttemptStarted();
+
+            LLMResponse llmResponse;
+            try {
+                llmResponse = provider.generate(new LLMRequest(
+                    action,
+                    effectivePrompt,
+                    language,
+                    sanitizedFileName,
+                    selectedCode,
+                    fileContext,
+                    compileErr,
+                    historyTurns
+                ));
+            } catch (AiProviderTimeoutException ex) {
+                metricsRegistry.recordFailure(provider.getName() + ":" + primaryModel, true);
+                log.warn("AI request timed out on provider={} action={}", provider.getName(), action);
+                throw ex;
+            } catch (AiProviderUnavailableException ex) {
+                metricsRegistry.recordFailure(provider.getName() + ":" + primaryModel, false);
+                log.warn("AI request failed on provider={} action={}: {}", provider.getName(), action, ex.getMessage());
+                throw ex;
+            }
+
+            metricsRegistry.recordSuccess(
+                llmResponse.provider() + ":" + llmResponse.model(),
+                llmResponse.latencyMs(),
+                llmResponse.promptTokens(),
+                llmResponse.completionTokens(),
+                llmResponse.totalTokens()
+            );
+
+            AIMessage userMsg = new AIMessage();
+            userMsg.setConversation(conversation);
+            userMsg.setRole(AIRole.USER);
+            userMsg.setActionType(action);
+            userMsg.setContent(effectivePrompt);
+            userMsg.setLanguage(language);
+            userMsg.setFileName(sanitizedFileName);
+            userMsg.setSelectionSnippet(truncateSnippet(selectedCode != null ? selectedCode : fileContext));
+            userMsg = messageRepository.save(userMsg);
+
+            AIMessage assistantMsg = new AIMessage();
+            assistantMsg.setConversation(conversation);
+            assistantMsg.setRole(AIRole.ASSISTANT);
+            assistantMsg.setActionType(action);
+            assistantMsg.setContent(llmResponse.content());
+            assistantMsg.setLanguage(language);
+            assistantMsg.setFileName(sanitizedFileName);
+            assistantMsg.setProvider(llmResponse.provider());
+            assistantMsg.setModel(llmResponse.model());
+            assistantMsg.setLatencyMs(llmResponse.latencyMs());
+            assistantMsg = messageRepository.save(assistantMsg);
+
+            conversation.setProvider(llmResponse.provider());
+            conversation.setModel(llmResponse.model());
+            conversation.touch();
+            conversationRepository.save(conversation);
+
+            AiQuotaManager.QuotaSnapshot remaining = quotaManager.snapshotForUser(userId);
+            return new AIChatResponse(
+                conversation.getId(),
+                conversation.getTitle(),
+                toMessageDto(userMsg),
+                toMessageDto(assistantMsg),
+                llmResponse.fallbackUsed(),
+                llmResponse.retryCount(),
+                llmResponse.promptTokens(),
+                llmResponse.completionTokens(),
+                llmResponse.totalTokens(),
+                remaining.userMinuteRemaining(),
+                remaining.userDailyRemaining(),
+                remaining.userDailyLimit()
+            );
+        }
     }
 
     @Transactional(readOnly = true)
@@ -252,6 +334,29 @@ public class AIService {
         return provider;
     }
 
+    private String resolvePrimaryModel(LLMProvider provider, AppProperties.Ai cfg) {
+        return cfg.getModel() != null && !cfg.getModel().isBlank()
+            ? cfg.getModel().trim()
+            : provider.getDefaultModel();
+    }
+
+    private List<String> parseVerifiedFallbacks(AppProperties.Ai cfg, String primaryModel) {
+        if (cfg.getFallbackModels() == null || cfg.getFallbackModels().isBlank()) {
+            return List.of();
+        }
+        var allowed = Arrays.stream((cfg.getFreeTierModels() != null ? cfg.getFreeTierModels() : "").split(","))
+            .map(String::trim)
+            .filter(s -> !s.isBlank())
+            .map(s -> s.toLowerCase(Locale.ROOT))
+            .collect(Collectors.toSet());
+        return Arrays.stream(cfg.getFallbackModels().split(","))
+            .map(String::trim)
+            .filter(s -> !s.isBlank() && !s.equalsIgnoreCase(primaryModel))
+            .filter(s -> allowed.isEmpty() || allowed.contains(s.toLowerCase(Locale.ROOT)))
+            .distinct()
+            .toList();
+    }
+
     private String normalizeBoundedCode(String raw) {
         if (raw == null || raw.isBlank()) return null;
         int maxBytes = Math.max(1024, appProperties.getAi().getMaxCodeBytes());
@@ -260,6 +365,34 @@ public class AIService {
             throw new BadRequestException("Code context exceeds maximum limit of " + maxBytes + " bytes");
         }
         return raw;
+    }
+
+    private void enforceCombinedContextBound(
+        AppProperties.Ai cfg,
+        String prompt,
+        String selectedCode,
+        String fileContext,
+        String compileErr
+    ) {
+        int maxContextBytes = Math.max(1024, cfg.getMaxContextBytes());
+        int codeBytes = (selectedCode != null ? selectedCode.getBytes(StandardCharsets.UTF_8).length : 0)
+            + (fileContext != null ? fileContext.getBytes(StandardCharsets.UTF_8).length : 0)
+            + (compileErr != null ? compileErr.getBytes(StandardCharsets.UTF_8).length : 0);
+        if (codeBytes > maxContextBytes) {
+            throw new BadRequestException(
+                "Combined code and error context exceeds maximum limit of " + maxContextBytes + " bytes"
+            );
+        }
+        int totalBytes = codeBytes + (prompt != null ? prompt.getBytes(StandardCharsets.UTF_8).length : 0);
+        int maxTotal = maxContextBytes + Math.max(512, cfg.getMaxPromptBytes());
+        if (totalBytes > maxTotal) {
+            throw new BadRequestException("Total AI request size exceeds safe free-tier limits.");
+        }
+    }
+
+    private String clampHistoryContent(String content, int maxChars) {
+        if (content == null) return "";
+        return content.length() > maxChars ? content.substring(0, maxChars) + "\n...[truncated]" : content;
     }
 
     private String truncateSnippet(String raw) {
@@ -276,21 +409,30 @@ public class AIService {
         return clean.length() > 140 ? clean.substring(0, 140) : clean;
     }
 
-    private void enforceRateLimit(UUID userId) {
-        int limit = Math.max(1, appProperties.getAi().getRateLimitPerMinute());
-        Instant now = Instant.now();
-        Instant cutoff = now.minusSeconds(60);
-        Deque<Instant> timestamps = rateLimitWindows.computeIfAbsent(userId, ignored -> new ArrayDeque<>());
-        synchronized (timestamps) {
-            while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
-                timestamps.pollFirst();
-            }
-            if (timestamps.size() >= limit) {
-                throw new RateLimitExceededException(
-                    "AI rate limit exceeded (" + limit + " requests per minute). Please wait before retrying."
-                );
-            }
-            timestamps.addLast(now);
+    private String hashRequestSignature(
+        UUID conversationId,
+        UUID projectId,
+        AIActionType action,
+        String prompt,
+        String code,
+        String compileErr
+    ) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update((conversationId != null ? conversationId.toString() : "-").getBytes(StandardCharsets.UTF_8));
+            md.update((byte) '|');
+            md.update((projectId != null ? projectId.toString() : "-").getBytes(StandardCharsets.UTF_8));
+            md.update((byte) '|');
+            md.update(action.name().getBytes(StandardCharsets.UTF_8));
+            md.update((byte) '|');
+            md.update((prompt != null ? prompt : "").getBytes(StandardCharsets.UTF_8));
+            md.update((byte) '|');
+            md.update((code != null ? code : "").getBytes(StandardCharsets.UTF_8));
+            md.update((byte) '|');
+            md.update((compileErr != null ? compileErr : "").getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(md.digest()).substring(0, 24);
+        } catch (NoSuchAlgorithmException ex) {
+            return action.name() + ":" + Math.abs((prompt != null ? prompt.hashCode() : 0));
         }
     }
 

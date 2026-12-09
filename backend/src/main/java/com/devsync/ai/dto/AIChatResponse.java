@@ -6,5 +6,13 @@ public record AIChatResponse(
     UUID conversationId,
     String title,
     AIMessageDto userMessage,
-    AIMessageDto assistantMessage
+    AIMessageDto assistantMessage,
+    boolean fallbackUsed,
+    int retryCount,
+    Integer promptTokens,
+    Integer completionTokens,
+    Integer totalTokens,
+    Integer userMinuteRemaining,
+    Integer userDailyRemaining,
+    Integer userDailyLimit
 ) {}

@@ -4,6 +4,7 @@ import com.devsync.ai.dto.AIChatRequest;
 import com.devsync.ai.dto.AIChatResponse;
 import com.devsync.ai.dto.AIConversationDetailDto;
 import com.devsync.ai.dto.AIConversationSummaryDto;
+import com.devsync.ai.dto.AIMetricsDto;
 import com.devsync.ai.dto.AIStatusDto;
 import com.devsync.ai.model.AIActionType;
 import com.devsync.ai.service.AIService;
@@ -33,8 +34,14 @@ public class AIController {
     }
 
     @GetMapping("/status")
-    public ResponseEntity<AIStatusDto> status() {
-        return ResponseEntity.ok(aiService.getStatus());
+    public ResponseEntity<AIStatusDto> status(@AuthenticationPrincipal DevSyncUserDetails principal) {
+        UUID userId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(aiService.getStatus(userId));
+    }
+
+    @GetMapping("/metrics")
+    public ResponseEntity<AIMetricsDto> metrics() {
+        return ResponseEntity.ok(aiService.getMetrics());
     }
 
     @PostMapping("/chat")

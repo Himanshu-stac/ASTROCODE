@@ -35,6 +35,18 @@ describe('ASTROCODE Phase 2 Authentication UI', () => {
       timestamp: '2026-12-02T00:00:00Z',
     });
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
+    vi.spyOn(api, 'fetchRooms').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchInterviews').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchGitHubStatus').mockResolvedValue({
+      oauthConfigured: true,
+      connected: false,
+      status: 'DISCONNECTED',
+      githubUsername: null,
+      avatarUrl: null,
+      profileUrl: null,
+      scopes: null,
+      connectedAt: null,
+    });
     useAppStore.setState({
       health: null,
       healthLoading: false,

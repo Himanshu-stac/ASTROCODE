@@ -56,7 +56,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleRateLimit(RateLimitExceededException ex, HttpServletRequest request) {
-        return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, Map.of());
+        return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request, Map.of(), ex.getRetryAfterSeconds());
     }
 
     @ExceptionHandler(ExecutionTimeoutException.class)
@@ -85,7 +85,8 @@ public class GlobalExceptionHandler {
         AiProviderUnavailableException ex,
         HttpServletRequest request
     ) {
-        return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request, Map.of());
+        HttpStatus status = ex.isUpstreamQuotaExceeded() ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.SERVICE_UNAVAILABLE;
+        return buildError(status, ex.getMessage(), request, Map.of(), ex.getRetryAfterSeconds());
     }
 
     @ExceptionHandler(GitHubIntegrationException.class)
@@ -127,6 +128,16 @@ public class GlobalExceptionHandler {
         HttpServletRequest request,
         Map<String, String> fieldErrors
     ) {
+        return buildError(status, message, request, fieldErrors, null);
+    }
+
+    private ResponseEntity<ApiErrorResponse> buildError(
+        HttpStatus status,
+        String message,
+        HttpServletRequest request,
+        Map<String, String> fieldErrors,
+        Integer retryAfterSeconds
+    ) {
         ApiErrorResponse body = new ApiErrorResponse(
             Instant.now(),
             status.value(),
@@ -135,6 +146,10 @@ public class GlobalExceptionHandler {
             request.getRequestURI(),
             fieldErrors
         );
-        return ResponseEntity.status(status).body(body);
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+        if (retryAfterSeconds != null && retryAfterSeconds > 0) {
+            builder.header("Retry-After", String.valueOf(retryAfterSeconds));
+        }
+        return builder.body(body);
     }
 }

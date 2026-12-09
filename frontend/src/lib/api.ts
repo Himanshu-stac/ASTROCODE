@@ -397,16 +397,184 @@ export async function fetchCallParticipants(roomId: string): Promise<CallPartici
   return data;
 }
 
+export interface AiErrorDetails {
+  message: string;
+  retryable: boolean;
+  cancelled: boolean;
+  retryAfterSeconds?: number;
+  kind: 'rate_limit' | 'unavailable' | 'timeout' | 'validation' | 'cancelled' | 'error';
+}
+
+let pendingAiAbortController: AbortController | null = null;
+
+export function abortPendingAiChat(): boolean {
+  if (pendingAiAbortController) {
+    pendingAiAbortController.abort();
+    pendingAiAbortController = null;
+    return true;
+  }
+  return false;
+}
+
+export function classifyAiError(error: unknown): AiErrorDetails {
+  if (axios.isCancel(error) || (error instanceof Error && error.name === 'CanceledError')) {
+    return {
+      message: 'AI request was cancelled.',
+      retryable: true,
+      cancelled: true,
+      kind: 'cancelled',
+    };
+  }
+
+  if (axios.isAxiosError(error)) {
+    const httpStatus = error.response?.status;
+    const data = error.response?.data as Partial<ApiErrorResponse> | undefined;
+    const rawRetryAfter = error.response?.headers?.['retry-after'];
+    const parsedRetryAfter = rawRetryAfter ? Number.parseInt(String(rawRetryAfter), 10) : NaN;
+    const retryAfterSeconds = Number.isFinite(parsedRetryAfter) && parsedRetryAfter > 0
+      ? parsedRetryAfter
+      : undefined;
+
+    if (error.code === 'ECONNABORTED' || httpStatus === 504) {
+      return {
+        message:
+          data?.message && !/^Request failed with status/i.test(data.message)
+            ? data.message
+            : 'The AI assistant took too long to respond. Try shortening your selection or retry.',
+        retryable: true,
+        cancelled: false,
+        retryAfterSeconds,
+        kind: 'timeout',
+      };
+    }
+
+    if (httpStatus === 429) {
+      return {
+        message:
+          data?.message && !/^Request failed with status/i.test(data.message)
+            ? data.message
+            : retryAfterSeconds
+              ? `You have reached the AI request limit. Please wait ${retryAfterSeconds} seconds before retrying.`
+              : 'AI assistant rate limit reached. Please wait a few seconds before trying again.',
+        retryable: true,
+        cancelled: false,
+        retryAfterSeconds,
+        kind: 'rate_limit',
+      };
+    }
+
+    if (httpStatus === 503 || httpStatus === 502) {
+      return {
+        message:
+          data?.message && !/^Request failed with status/i.test(data.message)
+            ? data.message
+            : 'The AI assistant is temporarily busy right now. Please retry in a few seconds.',
+        retryable: true,
+        cancelled: false,
+        retryAfterSeconds,
+        kind: 'unavailable',
+      };
+    }
+
+    if (httpStatus === 400) {
+      return {
+        message: data?.message || 'Please check your prompt or code context size and try again.',
+        retryable: false,
+        cancelled: false,
+        kind: 'validation',
+      };
+    }
+
+    if (!error.response) {
+      return {
+        message: 'Unable to reach the ASTROCODE AI service right now. Check your connection and retry.',
+        retryable: true,
+        cancelled: false,
+        kind: 'unavailable',
+      };
+    }
+
+    if (data?.message && !/^Request failed with status/i.test(data.message)) {
+      return {
+        message: data.message,
+        retryable: httpStatus !== undefined && httpStatus >= 500,
+        cancelled: false,
+        kind: 'error',
+      };
+    }
+
+    return {
+      message: 'The AI assistant could not complete this request right now. Please try again shortly.',
+      retryable: true,
+      cancelled: false,
+      kind: 'error',
+    };
+  }
+
+  if (error instanceof Error) {
+    const rawMsg = error.message || '';
+    if (/status code 429/i.test(rawMsg)) {
+      return {
+        message: 'AI assistant rate limit reached. Please wait a few seconds before trying again.',
+        retryable: true,
+        cancelled: false,
+        kind: 'rate_limit',
+      };
+    }
+    if (/status code 503|status code 502/i.test(rawMsg)) {
+      return {
+        message: 'The AI assistant is temporarily busy right now. Please retry in a few seconds.',
+        retryable: true,
+        cancelled: false,
+        kind: 'unavailable',
+      };
+    }
+    if (/status code 504|timeout/i.test(rawMsg)) {
+      return {
+        message: 'The AI assistant took too long to respond. Please retry shortly.',
+        retryable: true,
+        cancelled: false,
+        kind: 'timeout',
+      };
+    }
+    return {
+      message: rawMsg || 'An unexpected AI error occurred.',
+      retryable: !/400|validation|exceeds/i.test(rawMsg),
+      cancelled: false,
+      kind: 'error',
+    };
+  }
+
+  return {
+    message: 'The AI assistant could not complete this request right now.',
+    retryable: true,
+    cancelled: false,
+    kind: 'error',
+  };
+}
+
 export async function fetchAiStatus(): Promise<AiProviderStatus> {
   const { data } = await apiClient.get<AiProviderStatus>('/ai/status');
   return data;
 }
 
 export async function sendAiChat(payload: AiChatPayload): Promise<AiChatResponse> {
-  const { data } = await apiClient.post<AiChatResponse>('/ai/chat', payload, {
-    timeout: 35000,
-  });
-  return data;
+  if (pendingAiAbortController) {
+    pendingAiAbortController.abort();
+  }
+  const controller = new AbortController();
+  pendingAiAbortController = controller;
+  try {
+    const { data } = await apiClient.post<AiChatResponse>('/ai/chat', payload, {
+      timeout: 35000,
+      signal: controller.signal,
+    });
+    return data;
+  } finally {
+    if (pendingAiAbortController === controller) {
+      pendingAiAbortController = null;
+    }
+  }
 }
 
 export async function fetchAiConversations(projectId?: string): Promise<AiConversationSummary[]> {
