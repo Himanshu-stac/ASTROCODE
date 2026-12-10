@@ -62,7 +62,7 @@ export function ProjectWorkspacePage() {
     clearActiveProject,
     updateProject,
     deleteProject,
-    addCollaborator,
+    updateCollaboratorRole,
     removeCollaborator,
     createNode,
     renameNode,
@@ -719,7 +719,9 @@ export function ProjectWorkspacePage() {
         onClose={() => setCollabOpen(false)}
         project={activeProject}
         members={members}
-        onAddCollaborator={(payload) => addCollaborator(activeProject.id, payload)}
+        onUpdateCollaboratorRole={(memberId, role) =>
+          updateCollaboratorRole(activeProject.id, memberId, role)
+        }
         onRemoveCollaborator={(memberId) => removeCollaborator(activeProject.id, memberId)}
       />
 

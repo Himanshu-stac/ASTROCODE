@@ -7,7 +7,6 @@ import com.devsync.collaboration.event.ProjectMemberRemovedEvent;
 import com.devsync.common.exception.BadRequestException;
 import com.devsync.common.exception.ConflictException;
 import com.devsync.common.exception.ResourceNotFoundException;
-import com.devsync.project.dto.AddProjectMemberRequest;
 import com.devsync.project.dto.CreateProjectRequest;
 import com.devsync.project.dto.ProjectDetailResponse;
 import com.devsync.project.dto.ProjectFileResponse;
@@ -39,6 +38,7 @@ public class ProjectService {
     private final UserRepository userRepository;
     private final ProjectAuthorizationService authService;
     private final ApplicationEventPublisher eventPublisher;
+    private final com.devsync.notification.service.NotificationService notificationService;
 
     public ProjectService(
         ProjectRepository projectRepository,
@@ -46,7 +46,8 @@ public class ProjectService {
         ProjectFileRepository fileRepository,
         UserRepository userRepository,
         ProjectAuthorizationService authService,
-        ApplicationEventPublisher eventPublisher
+        ApplicationEventPublisher eventPublisher,
+        com.devsync.notification.service.NotificationService notificationService
     ) {
         this.projectRepository = projectRepository;
         this.memberRepository = memberRepository;
@@ -54,6 +55,7 @@ public class ProjectService {
         this.userRepository = userRepository;
         this.authService = authService;
         this.eventPublisher = eventPublisher;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -142,29 +144,37 @@ public class ProjectService {
     }
 
     @Transactional
-    public ProjectMemberResponse addMember(UUID projectId, UUID actorId, AddProjectMemberRequest request) {
-        authService.requireOwner(projectId, actorId);
+    public ProjectMemberResponse updateMemberRole(
+        UUID projectId,
+        UUID memberId,
+        UUID actorId,
+        com.devsync.project.dto.UpdateMemberRoleRequest request
+    ) {
+        ProjectMember actorMembership = authService.requireOwner(projectId, actorId);
         if (request.role() == ProjectRole.OWNER) {
             throw new BadRequestException("Cannot assign additional OWNER role; use EDITOR or VIEWER");
         }
-
-        Project project = authService.loadProjectOrThrow(projectId);
-        String identifier = request.identifier().trim();
-        User targetUser = userRepository.findByEmailIgnoreCase(identifier)
-            .or(() -> userRepository.findByUsernameIgnoreCase(identifier))
-            .orElseThrow(() -> new ResourceNotFoundException("No user found matching '" + identifier + "'"));
-
-        if (memberRepository.existsByProjectIdAndUserId(projectId, targetUser.getId())) {
-            throw new ConflictException("User is already a member of this project");
+        ProjectMember target = memberRepository.findByIdAndProjectId(memberId, projectId)
+            .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
+        if (target.getRole() == ProjectRole.OWNER) {
+            throw new BadRequestException("Project owner role cannot be modified");
         }
-
-        ProjectMember saved = memberRepository.save(new ProjectMember(project, targetUser, request.role()));
+        target.setRole(request.role());
+        ProjectMember saved = memberRepository.save(target);
+        notificationService.createNotification(
+            target.getUser().getId(),
+            com.devsync.notification.model.NotificationType.PROJECT_ROLE_CHANGED,
+            "Project role updated",
+            "Your role on \"" + actorMembership.getProject().getName() + "\" is now " + request.role().name() + ".",
+            projectId,
+            null
+        );
         return ProjectMemberResponse.from(saved);
     }
 
     @Transactional
     public void removeMember(UUID projectId, UUID memberId, UUID actorId) {
-        authService.requireOwner(projectId, actorId);
+        ProjectMember actorMembership = authService.requireOwner(projectId, actorId);
         ProjectMember target = memberRepository.findByIdAndProjectId(memberId, projectId)
             .orElseThrow(() -> new ResourceNotFoundException("Project member not found"));
 
@@ -174,6 +184,14 @@ public class ProjectService {
         UUID removedUserId = target.getUser().getId();
         memberRepository.delete(target);
         eventPublisher.publishEvent(new ProjectMemberRemovedEvent(projectId, removedUserId));
+        notificationService.createNotification(
+            removedUserId,
+            com.devsync.notification.model.NotificationType.PROJECT_ACCESS_REMOVED,
+            "Project access removed",
+            "You were removed from collaborators on \"" + actorMembership.getProject().getName() + "\".",
+            projectId,
+            null
+        );
     }
 
     private ProjectResponse toProjectResponse(Project project, UUID actorId) {

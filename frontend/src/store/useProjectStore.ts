@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import {
-  addProjectMember,
+  updateProjectMemberRole,
   createProject,
   createProjectFile,
   deleteProject,
@@ -14,7 +14,6 @@ import {
   updateProjectFile,
 } from '../lib/api';
 import type {
-  AddProjectMemberPayload,
   CreateFilePayload,
   CreateProjectPayload,
   ProjectFileNode,
@@ -54,8 +53,12 @@ interface ProjectState {
   setDraftContent: (fileId: string, content: string) => void;
   clearActiveProject: () => void;
 
-  addCollaborator: (projectId: string, payload: AddProjectMemberPayload) => Promise<ProjectMember | null>;
   removeCollaborator: (projectId: string, memberId: string) => Promise<boolean>;
+  updateCollaboratorRole: (
+    projectId: string,
+    memberId: string,
+    role: 'EDITOR' | 'VIEWER',
+  ) => Promise<ProjectMember | null>;
 
   createNode: (projectId: string, payload: CreateFilePayload) => Promise<ProjectFileNode | null>;
   renameNode: (fileId: string, name: string) => Promise<ProjectFileNode | null>;
@@ -321,22 +324,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       activeProjectError: null,
     }),
 
-  addCollaborator: async (projectId, payload) => {
+  updateCollaboratorRole: async (projectId, memberId, role) => {
     set({ mutating: true });
     try {
-      const member = await addProjectMember(projectId, payload);
+      const updated = await updateProjectMemberRole(projectId, memberId, role);
       set((state) => ({
-        members: [...state.members, member],
-        activeProject:
-          state.activeProject?.id === projectId
-            ? { ...state.activeProject, memberCount: state.activeProject.memberCount + 1 }
-            : state.activeProject,
-        projects: state.projects.map((p) =>
-          p.id === projectId ? { ...p, memberCount: p.memberCount + 1 } : p,
-        ),
+        members: state.members.map((m) => (m.id === memberId ? updated : m)),
         mutating: false,
       }));
-      return member;
+      return updated;
     } catch (err) {
       set({ mutating: false });
       throw err;

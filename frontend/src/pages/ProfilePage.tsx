@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, LogOut, Shield, UserCheck } from 'lucide-react';
+import { ResendVerificationForm } from '../components/auth/ResendVerificationForm';
 import { Navbar } from '../components/layout/Navbar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -132,6 +133,9 @@ export function ProfilePage() {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
+              <Badge variant={user.emailVerified ? 'success' : 'warning'}>
+                {user.emailVerified ? 'Email Verified' : 'Email Unverified'}
+              </Badge>
               {user.roles.map((role) => (
                 <Badge key={role} variant="accent">
                   <Shield className="h-3 w-3" />
@@ -222,6 +226,23 @@ export function ProfilePage() {
             </CardFooter>
           </form>
         </Card>
+
+        {!user.emailVerified && (
+          <Card variant="surface">
+            <CardHeader>
+              <CardTitle className="text-base">Verify your email address</CardTitle>
+              <CardDescription>
+                Verify {user.email} to confirm ownership of your account and accept email-based collaboration invitations.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResendVerificationForm
+                defaultEmail={user.email}
+                allowEmailCorrection={false}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         <ErrorBoundary compact fallbackTitle="GitHub settings failed to load">
           <Suspense fallback={<PanelLoader label="Loading GitHub settings..." />}>

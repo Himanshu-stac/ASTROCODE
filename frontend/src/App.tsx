@@ -45,6 +45,31 @@ const GitHubCallbackPage = lazy(() =>
     default: m.GitHubCallbackPage,
   })),
 );
+const CheckEmailPage = lazy(() =>
+  import('./pages/CheckEmailPage').then((m) => ({
+    default: m.CheckEmailPage,
+  })),
+);
+const VerifyEmailPage = lazy(() =>
+  import('./pages/VerifyEmailPage').then((m) => ({
+    default: m.VerifyEmailPage,
+  })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
+const ReviewInvitationPage = lazy(() =>
+  import('./pages/ReviewInvitationPage').then((m) => ({
+    default: m.ReviewInvitationPage,
+  })),
+);
 
 export function App() {
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
@@ -61,6 +86,18 @@ export function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/check-email" element={<CheckEmailPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="/invitations/:invitationId"
+              element={
+                <ProtectedRoute>
+                  <ReviewInvitationPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard"
               element={

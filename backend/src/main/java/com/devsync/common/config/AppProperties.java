@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AppProperties {
 
     private String version = "0.1.0";
+    private String frontendUrl = "http://localhost:5173";
     private Cors cors = new Cors();
     private Jwt jwt = new Jwt();
     private Execution execution = new Execution();
@@ -14,6 +15,8 @@ public class AppProperties {
     private WebRtc webrtc = new WebRtc();
     private Ai ai = new Ai();
     private GitHub github = new GitHub();
+    private Email email = new Email();
+    private Notifications notifications = new Notifications();
 
     public String getVersion() {
         return version;
@@ -21,6 +24,14 @@ public class AppProperties {
 
     public void setVersion(String version) {
         this.version = version;
+    }
+
+    public String getFrontendUrl() {
+        return frontendUrl;
+    }
+
+    public void setFrontendUrl(String frontendUrl) {
+        this.frontendUrl = frontendUrl;
     }
 
     public Cors getCors() {
@@ -666,5 +677,95 @@ public class AppProperties {
         public void setMaxFileBytes(int maxFileBytes) {
             this.maxFileBytes = maxFileBytes;
         }
+    }
+
+    public Email getEmail() {
+        return email;
+    }
+
+    public void setEmail(Email email) {
+        this.email = email;
+    }
+
+    public Notifications getNotifications() {
+        return notifications;
+    }
+
+    public void setNotifications(Notifications notifications) {
+        this.notifications = notifications;
+    }
+
+    public static class Email {
+        private boolean enabled = false;
+        private String provider = "mock";
+        private String brevoApiKey = "";
+        private String brevoApiUrl = "https://api.brevo.com";
+        private String fromName = "ASTROCODE";
+        private String fromAddress = "";
+        private boolean verificationRequired = false;
+        private int verificationExpiryHours = 24;
+        private int verificationResendCooldownSeconds = 60;
+        private int passwordResetExpiryMinutes = 30;
+        private int passwordResetResendCooldownSeconds = 60;
+        private int collaborationInviteExpiryDays = 7;
+        private int collaborationInviteResendCooldownSeconds = 60;
+        private int dailyLimit = 300;
+        private int maxRetries = 3;
+        private int connectTimeoutMs = 5000;
+        private int requestTimeoutMs = 15000;
+        private long retryBaseDelayMs = 2000L;
+        private long retryMaxDelayMs = 60000L;
+        private boolean outboxEnabled = true;
+        private String outboxEncryptionKey = "";
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public String getProvider() { return provider; }
+        public void setProvider(String provider) { this.provider = provider; }
+        public String getBrevoApiKey() { return brevoApiKey; }
+        public void setBrevoApiKey(String brevoApiKey) { this.brevoApiKey = brevoApiKey; }
+        public String getBrevoApiUrl() { return brevoApiUrl; }
+        public void setBrevoApiUrl(String brevoApiUrl) { this.brevoApiUrl = brevoApiUrl; }
+        public String getFromName() { return fromName; }
+        public void setFromName(String fromName) { this.fromName = fromName; }
+        public String getFromAddress() { return fromAddress; }
+        public void setFromAddress(String fromAddress) { this.fromAddress = fromAddress; }
+        public boolean isVerificationRequired() { return verificationRequired; }
+        public void setVerificationRequired(boolean verificationRequired) { this.verificationRequired = verificationRequired; }
+        public int getVerificationExpiryHours() { return verificationExpiryHours; }
+        public void setVerificationExpiryHours(int verificationExpiryHours) { this.verificationExpiryHours = verificationExpiryHours; }
+        public int getVerificationResendCooldownSeconds() { return verificationResendCooldownSeconds; }
+        public void setVerificationResendCooldownSeconds(int verificationResendCooldownSeconds) { this.verificationResendCooldownSeconds = verificationResendCooldownSeconds; }
+        public int getPasswordResetExpiryMinutes() { return passwordResetExpiryMinutes; }
+        public void setPasswordResetExpiryMinutes(int passwordResetExpiryMinutes) { this.passwordResetExpiryMinutes = passwordResetExpiryMinutes; }
+        public int getPasswordResetResendCooldownSeconds() { return passwordResetResendCooldownSeconds; }
+        public void setPasswordResetResendCooldownSeconds(int passwordResetResendCooldownSeconds) { this.passwordResetResendCooldownSeconds = passwordResetResendCooldownSeconds; }
+        public int getCollaborationInviteExpiryDays() { return collaborationInviteExpiryDays; }
+        public void setCollaborationInviteExpiryDays(int collaborationInviteExpiryDays) { this.collaborationInviteExpiryDays = collaborationInviteExpiryDays; }
+        public int getCollaborationInviteResendCooldownSeconds() { return collaborationInviteResendCooldownSeconds; }
+        public void setCollaborationInviteResendCooldownSeconds(int collaborationInviteResendCooldownSeconds) { this.collaborationInviteResendCooldownSeconds = collaborationInviteResendCooldownSeconds; }
+        public int getDailyLimit() { return dailyLimit; }
+        public void setDailyLimit(int dailyLimit) { this.dailyLimit = dailyLimit; }
+        public int getMaxRetries() { return maxRetries; }
+        public void setMaxRetries(int maxRetries) { this.maxRetries = maxRetries; }
+        public int getConnectTimeoutMs() { return connectTimeoutMs; }
+        public void setConnectTimeoutMs(int connectTimeoutMs) { this.connectTimeoutMs = connectTimeoutMs; }
+        public int getRequestTimeoutMs() { return requestTimeoutMs; }
+        public void setRequestTimeoutMs(int requestTimeoutMs) { this.requestTimeoutMs = requestTimeoutMs; }
+        public long getRetryBaseDelayMs() { return retryBaseDelayMs; }
+        public void setRetryBaseDelayMs(long retryBaseDelayMs) { this.retryBaseDelayMs = retryBaseDelayMs; }
+        public long getRetryMaxDelayMs() { return retryMaxDelayMs; }
+        public void setRetryMaxDelayMs(long retryMaxDelayMs) { this.retryMaxDelayMs = retryMaxDelayMs; }
+        public boolean isOutboxEnabled() { return outboxEnabled; }
+        public void setOutboxEnabled(boolean outboxEnabled) { this.outboxEnabled = outboxEnabled; }
+        public String getOutboxEncryptionKey() { return outboxEncryptionKey; }
+        public void setOutboxEncryptionKey(String outboxEncryptionKey) { this.outboxEncryptionKey = outboxEncryptionKey; }
+    }
+
+    public static class Notifications {
+        private boolean enabled = true;
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
     }
 }

@@ -1,11 +1,11 @@
-function resolveWsEndpoint(channel: 'yjs' | 'rooms' | 'interviews'): string {
+function resolveWsEndpoint(channel: 'yjs' | 'rooms' | 'interviews' | 'notifications'): string {
   const configured = import.meta.env.VITE_WS_BASE_URL;
   if (configured) {
     const normalizedOrigin = configured
       .trim()
       .replace(/^http:\/\//i, 'ws://')
       .replace(/^https:\/\//i, 'wss://')
-      .replace(/\/ws\/(yjs|rooms|interviews)\/?$/i, '')
+      .replace(/\/ws\/(yjs|rooms|interviews|notifications)\/?$/i, '')
       .replace(/\/ws\/?$/i, '')
       .replace(/\/+$/, '');
     return `${normalizedOrigin}/ws/${channel}`;
@@ -24,4 +24,8 @@ export function getRoomWebSocketUrl(roomId: string, token: string): string {
 
 export function getInterviewWebSocketUrl(sessionId: string, token: string): string {
   return `${resolveWsEndpoint('interviews')}/${encodeURIComponent(sessionId)}?token=${encodeURIComponent(token)}`;
+}
+
+export function getNotificationWebSocketUrl(token: string): string {
+  return `${resolveWsEndpoint('notifications')}?token=${encodeURIComponent(token)}`;
 }

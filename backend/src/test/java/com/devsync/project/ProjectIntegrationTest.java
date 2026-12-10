@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.devsync.auth.dto.RegisterRequest;
-import com.devsync.project.dto.AddProjectMemberRequest;
+import com.devsync.invitation.dto.CreateInvitationRequest;
 import com.devsync.project.dto.CreateFileRequest;
 import com.devsync.project.dto.CreateProjectRequest;
 import com.devsync.project.dto.UpdateFileRequest;
@@ -245,35 +245,54 @@ class ProjectIntegrationTest {
 
         UUID projectId = createProject(ownerToken, "Secured Repo", "java");
 
-        // Owner cannot assign OWNER role to collaborator
-        mockMvc.perform(post("/api/projects/" + projectId + "/members")
+        // Owner cannot assign OWNER role via invitation
+        mockMvc.perform(post("/api/projects/" + projectId + "/invitations")
                 .header("Authorization", "Bearer " + ownerToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new AddProjectMemberRequest("acl_editor", ProjectRole.OWNER))))
+                .content(objectMapper.writeValueAsString(new CreateInvitationRequest("acl_editor", ProjectRole.OWNER, null))))
             .andExpect(status().isBadRequest());
 
-        // Owner adds EDITOR by username and VIEWER by email
-        MvcResult editorMemberRes = mockMvc.perform(post("/api/projects/" + projectId + "/members")
+        // Owner invites EDITOR by username and VIEWER by email
+        MvcResult editorInviteRes = mockMvc.perform(post("/api/projects/" + projectId + "/invitations")
                 .header("Authorization", "Bearer " + ownerToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new AddProjectMemberRequest("acl_editor", ProjectRole.EDITOR))))
+                .content(objectMapper.writeValueAsString(new CreateInvitationRequest("acl_editor", ProjectRole.EDITOR, null))))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.requestedRole").value("EDITOR"))
+            .andReturn();
+        String editorInviteId = readJson(editorInviteRes).get("id").asText();
+
+        // Pending invitee must NOT have access before explicit acceptance
+        mockMvc.perform(get("/api/projects/" + projectId)
+                .header("Authorization", "Bearer " + editorToken))
+            .andExpect(status().isForbidden());
+
+        MvcResult editorMemberRes = mockMvc.perform(post("/api/invitations/" + editorInviteId + "/accept")
+                .header("Authorization", "Bearer " + editorToken))
+            .andExpect(status().isOk())
             .andExpect(jsonPath("$.role").value("EDITOR"))
             .andReturn();
         UUID editorMemberId = UUID.fromString(readJson(editorMemberRes).get("id").asText());
 
-        mockMvc.perform(post("/api/projects/" + projectId + "/members")
+        MvcResult viewerInviteRes = mockMvc.perform(post("/api/projects/" + projectId + "/invitations")
                 .header("Authorization", "Bearer " + ownerToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new AddProjectMemberRequest("acl_viewer@devsync.dev", ProjectRole.VIEWER))))
+                .content(objectMapper.writeValueAsString(new CreateInvitationRequest("acl_viewer@devsync.dev", ProjectRole.VIEWER, null))))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.requestedRole").value("VIEWER"))
+            .andReturn();
+        String viewerInviteId = readJson(viewerInviteRes).get("id").asText();
+
+        mockMvc.perform(post("/api/invitations/" + viewerInviteId + "/accept")
+                .header("Authorization", "Bearer " + viewerToken))
+            .andExpect(status().isOk())
             .andExpect(jsonPath("$.role").value("VIEWER"));
 
-        // Duplicate collaborator rejected with 409
-        mockMvc.perform(post("/api/projects/" + projectId + "/members")
+        // Duplicate collaborator invitation rejected with 409
+        mockMvc.perform(post("/api/projects/" + projectId + "/invitations")
                 .header("Authorization", "Bearer " + ownerToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new AddProjectMemberRequest("acl_editor", ProjectRole.VIEWER))))
+                .content(objectMapper.writeValueAsString(new CreateInvitationRequest("acl_editor", ProjectRole.VIEWER, null))))
             .andExpect(status().isConflict());
 
         // Outsider cannot read project, files, or members
@@ -287,7 +306,7 @@ class ProjectIntegrationTest {
                 .header("Authorization", "Bearer " + outsiderToken))
             .andExpect(status().isForbidden());
 
-        // Editor can create, rename, and delete files, but cannot rename project or manage members
+        // Editor can create, rename, and delete files, but cannot rename project or invite members
         UUID editorFileId = createNode(editorToken, projectId, null, "EditorWork.java", FileNodeType.FILE, "// ok");
         mockMvc.perform(put("/api/files/" + editorFileId)
                 .header("Authorization", "Bearer " + editorToken)
@@ -300,10 +319,10 @@ class ProjectIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new UpdateProjectRequest("NoPerm", null, null))))
             .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/projects/" + projectId + "/members")
+        mockMvc.perform(post("/api/projects/" + projectId + "/invitations")
                 .header("Authorization", "Bearer " + editorToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new AddProjectMemberRequest("acl_outsider", ProjectRole.VIEWER))))
+                .content(objectMapper.writeValueAsString(new CreateInvitationRequest("acl_outsider", ProjectRole.VIEWER, null))))
             .andExpect(status().isForbidden());
 
         // Viewer can read project & files, but cannot create, edit, or delete files

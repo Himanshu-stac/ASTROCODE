@@ -83,3 +83,39 @@ services:
         value: stun:stun.l.google.com:19302
       - key: WEBRTC_MODE
         value: mesh
+      - key: APP_FRONTEND_URL
+        value: https://astrocodee.netlify.app
+      - key: EMAIL_ENABLED
+        value: "false"
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: ASTROCODE
+      - key: EMAIL_FROM_ADDRESS
+        sync: false
+      - key: EMAIL_VERIFICATION_REQUIRED
+        value: "false"
+      - key: EMAIL_VERIFICATION_EXPIRY_HOURS
+        value: "24"
+      - key: EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
+        value: "60"
+      - key: PASSWORD_RESET_EXPIRY_MINUTES
+        value: "30"
+      - key: PASSWORD_RESET_RESEND_COOLDOWN_SECONDS
+        value: "60"
+      - key: COLLABORATION_INVITE_EXPIRY_DAYS
+        value: "7"
+      - key: COLLABORATION_INVITE_RESEND_COOLDOWN_SECONDS
+        value: "60"
+      - key: EMAIL_DAILY_LIMIT
+        value: "300"
+      - key: EMAIL_MAX_RETRIES
+        value: "3"
+      - key: EMAIL_OUTBOX_ENABLED
+        value: "true"
+      - key: EMAIL_OUTBOX_ENCRYPTION_KEY
+        generateValue: true
+      - key: NOTIFICATIONS_ENABLED
+        value: "true"

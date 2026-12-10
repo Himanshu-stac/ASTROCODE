@@ -61,7 +61,19 @@ export function RegisterPage() {
       password,
     });
     if (ok) {
-      navigate('/dashboard', { replace: true });
+      const authState = useAuthStore.getState();
+      if (authState.pendingVerification && !authState.isAuthenticated) {
+        navigate('/check-email', {
+          replace: true,
+          state: {
+            email: email.trim().toLowerCase(),
+            maskedEmail: authState.pendingVerification.maskedEmail,
+            message: authState.pendingVerification.message,
+          },
+        });
+      } else {
+        navigate('/dashboard', { replace: true });
+      }
     }
   };
 

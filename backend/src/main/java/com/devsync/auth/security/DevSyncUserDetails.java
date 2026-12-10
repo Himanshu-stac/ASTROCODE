@@ -14,6 +14,9 @@ public class DevSyncUserDetails implements UserDetails {
     private final String email;
     private final String passwordHash;
     private final boolean enabled;
+    private final boolean emailVerified;
+    private final boolean verificationRequired;
+    private final long tokenVersion;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public DevSyncUserDetails(User user) {
@@ -22,6 +25,9 @@ public class DevSyncUserDetails implements UserDetails {
         this.email = user.getEmail();
         this.passwordHash = user.getPasswordHash();
         this.enabled = user.isEnabled();
+        this.emailVerified = user.isEmailVerified();
+        this.verificationRequired = user.isVerificationRequired();
+        this.tokenVersion = user.getTokenVersion();
         this.authorities = user.getRoles().stream()
             .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getName().name()))
             .toList();
@@ -53,5 +59,21 @@ public class DevSyncUserDetails implements UserDetails {
     @Override
     public boolean isEnabled() {
         return enabled;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public boolean isVerificationRequired() {
+        return verificationRequired;
+    }
+
+    public boolean requiresVerification() {
+        return verificationRequired && !emailVerified;
+    }
+
+    public long getTokenVersion() {
+        return tokenVersion;
     }
 }

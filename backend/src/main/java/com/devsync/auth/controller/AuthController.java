@@ -24,19 +24,89 @@ public class AuthController {
 
     private final AuthService authService;
     private final AppProperties appProperties;
+    private final com.devsync.auth.service.AccountVerificationAndRecoveryService verificationService;
 
-    public AuthController(AuthService authService, AppProperties appProperties) {
+    public AuthController(
+        AuthService authService,
+        AppProperties appProperties,
+        com.devsync.auth.service.AccountVerificationAndRecoveryService verificationService
+    ) {
         this.authService = authService;
         this.appProperties = appProperties;
+        this.verificationService = verificationService;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        AuthService.AuthResult result = authService.register(request);
-        ResponseCookie cookie = buildRefreshCookie(result.rawRefreshToken(), true);
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .header(HttpHeaders.SET_COOKIE, cookie.toString())
-            .body(result.response());
+    public ResponseEntity<AuthResponse> register(
+        @Valid @RequestBody RegisterRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        AuthService.AuthResult result = authService.register(request, extractClientIp(httpRequest));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.CREATED);
+        if (result.rawRefreshToken() != null) {
+            ResponseCookie cookie = buildRefreshCookie(result.rawRefreshToken(), true);
+            builder.header(HttpHeaders.SET_COOKIE, cookie.toString());
+        } else {
+            ResponseCookie clearedCookie = buildRefreshCookie("", false);
+            builder.header(HttpHeaders.SET_COOKIE, clearedCookie.toString());
+        }
+        return builder.body(result.response());
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/verify-email/preview")
+    public ResponseEntity<com.devsync.auth.dto.VerificationPreviewResponse> previewVerifyEmail(
+        @org.springframework.web.bind.annotation.RequestParam String token
+    ) {
+        return ResponseEntity.ok(verificationService.previewVerificationToken(token));
+    }
+
+    @PostMapping("/verify-email")
+    public ResponseEntity<com.devsync.auth.dto.AuthActionResponse> verifyEmail(
+        @Valid @RequestBody com.devsync.auth.dto.VerifyEmailRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(verificationService.verifyEmail(request, extractClientIp(httpRequest)));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<com.devsync.auth.dto.AuthActionResponse> resendVerification(
+        @Valid @RequestBody com.devsync.auth.dto.ResendVerificationRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(verificationService.resendVerification(request, extractClientIp(httpRequest)));
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/verification-status")
+    public ResponseEntity<com.devsync.auth.dto.VerificationStatusResponse> verificationStatus(
+        @org.springframework.security.core.annotation.AuthenticationPrincipal com.devsync.auth.security.DevSyncUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+            verificationService.getVerificationStatus(userDetails != null ? userDetails.getId() : null)
+        );
+    }
+
+    @PostMapping("/correct-email")
+    public ResponseEntity<com.devsync.auth.dto.AuthActionResponse> correctUnverifiedEmail(
+        @Valid @RequestBody com.devsync.auth.dto.CorrectUnverifiedEmailRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(verificationService.correctUnverifiedEmail(request, extractClientIp(httpRequest)));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<com.devsync.auth.dto.AuthActionResponse> forgotPassword(
+        @Valid @RequestBody com.devsync.auth.dto.ForgotPasswordRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(verificationService.forgotPassword(request, extractClientIp(httpRequest)));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<com.devsync.auth.dto.AuthActionResponse> resetPassword(
+        @Valid @RequestBody com.devsync.auth.dto.ResetPasswordRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(verificationService.resetPassword(request, extractClientIp(httpRequest)));
     }
 
     @PostMapping("/login")
@@ -94,5 +164,20 @@ public class AuthController {
             }
         }
         return null;
+    }
+
+    private String extractClientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
+        return request.getRemoteAddr();
     }
 }

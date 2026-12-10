@@ -270,3 +270,35 @@ Submits an AI coding request (`conversationId`, optional `projectId`, `actionTyp
 
 ### `GET /api/ai/conversations`, `GET /api/ai/conversations/{id}`, & `DELETE /api/ai/conversations/{id}`
 Lists the user's latest 25 persisted AI conversations (optionally filtered by `projectId`), fetches full chronological `AIMessage` history, or deletes an owned conversation.
+
+---
+
+## Phase 12 Endpoints (Email Verification, Password Recovery, Collaboration Invitations & Notifications)
+
+### Email Verification & Password Recovery (`/api/auth/*`)
+- `GET /api/auth/verify-email/preview?token=...`: Non-mutating validation preview (`valid`, `expired`, `alreadyUsed`, `maskedEmail`, `username`, `message`) so link scanners cannot auto-consume tokens.
+- `POST /api/auth/verify-email`: Single-use explicit verification confirmation requiring `{ token, password | newPassword }`. Supports pre-registration takeover protection (`newPassword`), revokes prior sessions if password updated, emits `Welcome` email & `EMAIL_VERIFIED` notification, and links any pending unregistered collaboration invitations matching the verified email.
+- `POST /api/auth/resend-verification`: Issues a replacement SHA-256 hashed verification token respecting `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` (`429 Too Many Requests` with `Retry-After`) and uniform responses preventing account enumeration.
+- `GET /api/auth/verification-status`: Returns verification enforcement/delivery flags globally; returns `emailVerified`, `verificationRequired`, `maskedEmail`, and `cooldownRemainingSeconds` only when authenticated.
+- `POST /api/auth/correct-email`: Authenticated credential-bound update (`identifier`, `password`, `newEmail`) allowing unverified users to fix a mistyped address before activation.
+- `POST /api/auth/forgot-password`: Rate-limited generic `200 OK` password reset trigger sending single-use 30-minute reset links.
+- `POST /api/auth/reset-password`: Validates reset token + password complexity, updates BCrypt hash, increments `user.token_version`, revokes all refresh tokens, closes active WebSocket sessions (`yjs`, `rooms`, `interviews`, `notifications`), and emits `Password changed` email & notification.
+
+### Consent-Based Project Collaboration Invitations
+*(Note: The legacy immediate-addition bypass endpoint `POST /api/projects/{projectId}/members` has been permanently removed.)*
+- `POST /api/projects/{projectId}/invitations`: Project `OWNER` sends an invitation (`recipient` email or username, `requestedRole`: `EDITOR` | `VIEWER`, optional `message`). Prevents self-invitations, duplicate `PENDING` invites, `OWNER` escalation, and inviting existing members. Supports unregistered email recipients cleanly.
+- `GET /api/projects/{projectId}/invitations`: `OWNER` paginated list of project invitations filterable by `status` (`PENDING`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `CANCELLED`).
+- `GET /api/invitations/received` & `GET /api/invitations/sent`: Paginated invitation inbox and sent views supporting optional `status` filter and `search`.
+- `GET /api/invitations/{invitationId}`: Returns minimal review metadata strictly for the inviter, project owner, or verified intended recipient.
+- `POST /api/invitations/{invitationId}/accept`: Atomic (`PESSIMISTIC_WRITE`) transaction re-verifying recipient email identity, project existence, and inviter `OWNER` status before creating `ProjectMember` and notifying the inviter.
+- `POST /api/invitations/{invitationId}/decline`: Marks `DECLINED` without granting access; notifies inviter.
+- `POST /api/invitations/{invitationId}/cancel`: Project `OWNER` cancels a `PENDING` invitation and notifies the recipient.
+- `POST /api/invitations/{invitationId}/resend`: Project `OWNER` resends a `PENDING` invitation after cooldown expiry (`COLLABORATION_INVITE_RESEND_COOLDOWN_SECONDS`).
+- `PATCH /api/projects/{projectId}/members/{memberId}/role`: Project `OWNER` updates an active collaborator's role (`EDITOR` <-> `VIEWER`) and emits a `PROJECT_ROLE_CHANGED` notification.
+
+### Persistent & Real-Time Notifications (`/api/notifications/*` & `/ws/notifications`)
+- `GET /api/notifications`: Paginated user-scoped notifications (`items`, `unreadCount`, `page`, `size`, `totalItems`, `totalPages`).
+- `GET /api/notifications/unread-count`: Lightweight unread counter fallback.
+- `PATCH /api/notifications/{notificationId}/read` & `PATCH /api/notifications/read-all`: Marks single or all owned notifications read (strictly scoped by `recipient_user_id`; reading/deleting notifications never auto-accepts invitations).
+- `DELETE /api/notifications/{notificationId}`: Deletes an owned notification.
+- `WS /ws/notifications?token=<accessToken>`: Authenticated real-time channel pushing `UNREAD_COUNT` on connect and `NOTIFICATION_CREATED` events after transaction commit.

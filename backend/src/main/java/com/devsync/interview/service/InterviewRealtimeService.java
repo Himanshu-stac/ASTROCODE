@@ -81,6 +81,25 @@ public class InterviewRealtimeService {
         broadcastPresence(interviewId);
     }
 
+    @org.springframework.transaction.event.TransactionalEventListener(
+        phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT,
+        fallbackExecution = true
+    )
+    public void onUserSessionsRevoked(com.devsync.auth.event.UserSessionsRevokedEvent event) {
+        if (event == null || event.userId() == null) return;
+        for (Set<WebSocketSession> sessions : sessionsByInterview.values()) {
+            for (WebSocketSession session : sessions) {
+                if (event.userId().equals(session.getAttributes().get(ATTR_USER_ID)) && session.isOpen()) {
+                    try {
+                        session.close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION.withReason("Session revoked"));
+                    } catch (IOException ignored) {
+                        // Best-effort disconnect on session revocation.
+                    }
+                }
+            }
+        }
+    }
+
     public Set<UUID> getOnlineUserIds(UUID interviewId) {
         Set<WebSocketSession> set = sessionsByInterview.get(interviewId);
         if (set == null || set.isEmpty()) {

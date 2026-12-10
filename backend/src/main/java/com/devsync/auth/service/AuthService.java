@@ -40,6 +40,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AppProperties appProperties;
+    private final com.devsync.email.service.EmailService emailService;
+    private final AccountVerificationAndRecoveryService verificationService;
 
     public AuthService(
         UserRepository userRepository,
@@ -47,7 +49,9 @@ public class AuthService {
         RefreshTokenRepository refreshTokenRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
-        AppProperties appProperties
+        AppProperties appProperties,
+        com.devsync.email.service.EmailService emailService,
+        AccountVerificationAndRecoveryService verificationService
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -55,12 +59,20 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.appProperties = appProperties;
+        this.emailService = emailService;
+        this.verificationService = verificationService;
     }
 
     public record AuthResult(AuthResponse response, String rawRefreshToken) {}
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
+        return register(request, "unknown");
+    }
+
+    @Transactional
+    public AuthResult register(RegisterRequest request, String clientIp) {
+        verificationService.enforceRegistrationRateLimit(clientIp);
         String normalizedEmail = request.email().trim().toLowerCase();
         String normalizedUsername = request.username().trim();
 
@@ -80,8 +92,25 @@ public class AuthService {
             passwordEncoder.encode(request.password()),
             request.fullName().trim()
         );
+        user.setEmailVerified(false);
+        user.setVerificationRequired(true);
         user.addRole(defaultRole);
         User saved = userRepository.save(user);
+
+        verificationService.issueVerificationTokenAndQueueEmail(saved);
+
+        if (emailService.isVerificationEnforced()) {
+            AuthResponse pendingResponse = new AuthResponse(
+                null,
+                null,
+                0L,
+                UserProfileResponse.from(saved),
+                true,
+                verificationService.maskEmail(saved.getEmail()),
+                "Account created. Please check your email to verify your address before signing in."
+            );
+            return new AuthResult(pendingResponse, null);
+        }
 
         return issueSession(saved);
     }
@@ -98,6 +127,13 @@ public class AuthService {
         }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new UnauthorizedException("Invalid credentials");
+        }
+
+        if (emailService.isVerificationEnforced() && user.isVerificationRequired() && !user.isEmailVerified()) {
+            throw new com.devsync.common.exception.EmailVerificationRequiredException(
+                "Please verify your email address before signing in.",
+                verificationService.maskEmail(user.getEmail())
+            );
         }
 
         return issueSession(user);
@@ -130,6 +166,12 @@ public class AuthService {
         if (!user.isEnabled()) {
             throw new UnauthorizedException("Account is disabled");
         }
+        if (emailService.isVerificationEnforced() && user.isVerificationRequired() && !user.isEmailVerified()) {
+            throw new com.devsync.common.exception.EmailVerificationRequiredException(
+                "Please verify your email address before continuing.",
+                verificationService.maskEmail(user.getEmail())
+            );
+        }
 
         String nextRawToken = generateOpaqueToken();
         String nextHash = sha256Hex(nextRawToken);
@@ -145,7 +187,10 @@ public class AuthService {
             accessToken,
             "Bearer",
             jwtService.getAccessExpirationMs(),
-            UserProfileResponse.from(user)
+            UserProfileResponse.from(user),
+            user.isVerificationRequired() && !user.isEmailVerified(),
+            verificationService.maskEmail(user.getEmail()),
+            null
         );
         return new AuthResult(response, nextRawToken);
     }
@@ -171,7 +216,10 @@ public class AuthService {
             accessToken,
             "Bearer",
             jwtService.getAccessExpirationMs(),
-            UserProfileResponse.from(user)
+            UserProfileResponse.from(user),
+            user.isVerificationRequired() && !user.isEmailVerified(),
+            verificationService.maskEmail(user.getEmail()),
+            null
         );
         return new AuthResult(response, rawRefreshToken);
     }

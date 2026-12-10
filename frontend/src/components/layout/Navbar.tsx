@@ -5,6 +5,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
+import { NotificationBell } from '../notification/NotificationBell';
 
 interface NavbarProps {
   showSidebarToggle?: boolean;
@@ -128,6 +129,10 @@ export function Navbar({ showSidebarToggle = false, onMobileSidebarToggle }: Nav
 
         {isAuthenticated && user ? (
           <div className="flex items-center gap-2">
+            <NotificationBell
+              onOpenNotificationsPage={() => navigate('/dashboard?tab=notifications')}
+              onOpenInvitationsPage={() => navigate('/dashboard?tab=invitations')}
+            />
             <Link
               to="/profile"
               className="hidden items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 text-xs text-content-primary transition-colors hover:border-border-strong sm:inline-flex"

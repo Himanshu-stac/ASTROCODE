@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
+  Bell,
   Briefcase,
   Clock,
   Code2,
@@ -14,6 +15,7 @@ import {
   LayoutGrid,
   List,
   LogOut,
+  Mail,
   Moon,
   MoreHorizontal,
   PanelLeft,
@@ -64,6 +66,10 @@ import {
   joinInterview,
 } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { NotificationBell } from '../components/notification/NotificationBell';
+import { NotificationsView } from '../components/notification/NotificationsView';
+import { InvitationsView } from '../components/invitation/InvitationsView';
+import { useNotificationStore } from '../store/useNotificationStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { useRoomStore } from '../store/useRoomStore';
@@ -102,6 +108,8 @@ type DashboardTab =
   | 'rooms'
   | 'interviews'
   | 'activity'
+  | 'invitations'
+  | 'notifications'
   | 'integrations'
   | 'settings'
   | 'help'
@@ -113,6 +121,8 @@ const VALID_TABS = new Set<string>([
   'rooms',
   'interviews',
   'activity',
+  'invitations',
+  'notifications',
   'integrations',
   'settings',
   'help',
@@ -132,7 +142,11 @@ function formatRelativeTime(isoString: string): string {
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user, accessToken, logout } = useAuthStore();
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const loadNotifications = useNotificationStore((s) => s.loadNotifications);
+  const connectNotificationWs = useNotificationStore((s) => s.connectRealtime);
+  const disconnectNotificationWs = useNotificationStore((s) => s.disconnectRealtime);
   const {
     sidebarCollapsed,
     toggleSidebar,
@@ -207,6 +221,15 @@ export function DashboardPage() {
   }, [loadProjects, loadRooms]);
 
   useEffect(() => {
+    if (!accessToken) {
+      disconnectNotificationWs();
+      return;
+    }
+    void loadNotifications(0, 15);
+    connectNotificationWs(accessToken);
+  }, [accessToken, loadNotifications, connectNotificationWs, disconnectNotificationWs]);
+
+  useEffect(() => {
     if (activeTab === 'settings') {
       void refreshHealth();
     }
@@ -260,6 +283,11 @@ export function DashboardPage() {
     { id: 'activity', label: 'Activity', icon: Activity },
   ];
 
+  const communicationNav: Array<{ id: DashboardTab; label: string; icon: typeof Mail }> = [
+    { id: 'invitations', label: 'Invitations', icon: Mail },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+  ];
+
   const secondaryNav: Array<{ id: DashboardTab; label: string; icon: typeof Settings }> = [
     { id: 'integrations', label: 'Integrations', icon: Plug },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -277,13 +305,17 @@ export function DashboardPage() {
             ? 'Interviews'
             : activeTab === 'activity'
               ? 'Activity'
-              : activeTab === 'integrations'
-                ? 'Integrations'
-                : activeTab === 'settings'
-                  ? 'Settings'
-                  : activeTab === 'help'
-                    ? 'Help & Shortcuts'
-                    : 'Profile';
+              : activeTab === 'invitations'
+                ? 'Invitations'
+                : activeTab === 'notifications'
+                  ? 'Notifications'
+                  : activeTab === 'integrations'
+                    ? 'Integrations'
+                    : activeTab === 'settings'
+                      ? 'Settings'
+                      : activeTab === 'help'
+                        ? 'Help & Shortcuts'
+                        : 'Profile';
 
   const handleLogout = async () => {
     await logout();
@@ -486,7 +518,51 @@ export function DashboardPage() {
         <div className="border-t border-border-subtle pt-4">
           {!collapsed && (
             <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-content-muted">
-              Workspace
+              Communication
+            </p>
+          )}
+          <nav aria-label="Communication dashboard navigation" className="space-y-1">
+            {communicationNav.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  title={item.label}
+                  className={`flex items-center justify-between gap-2 rounded-md transition-colors ${
+                    collapsed ? 'mx-auto h-9 w-9 justify-center' : 'w-full px-2.5 py-2 text-left'
+                  } text-xs font-medium ${
+                    active
+                      ? 'bg-accent-primary/12 text-content-primary border border-accent-primary/25'
+                      : 'border border-transparent text-content-secondary hover:bg-panel hover:text-content-primary'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${active ? 'text-accent-primary' : 'text-content-muted'}`}
+                    />
+                    {!collapsed && <span>{item.label}</span>}
+                  </span>
+                  {!collapsed && item.id === 'notifications' && unreadCount > 0 && (
+                    <span className="rounded-full bg-accent-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-primary">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="border-t border-border-subtle pt-4">
+          {!collapsed && (
+            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-content-muted">
+              Preferences
             </p>
           )}
           <nav aria-label="Secondary dashboard navigation" className="space-y-1">
@@ -662,6 +738,11 @@ export function DashboardPage() {
                 Create Project
               </Button>
             )}
+
+            <NotificationBell
+              onOpenNotificationsPage={() => setActiveTab('notifications')}
+              onOpenInvitationsPage={() => setActiveTab('invitations')}
+            />
           </div>
         </header>
 
@@ -1472,6 +1553,16 @@ export function DashboardPage() {
                   </p>
                 )}
               </section>
+            )}
+
+            {/* INVITATIONS */}
+            {activeTab === 'invitations' && (
+              <InvitationsView onOpenProject={(projectId) => navigate(`/projects/${projectId}`)} />
+            )}
+
+            {/* NOTIFICATIONS */}
+            {activeTab === 'notifications' && (
+              <NotificationsView onOpenProject={(projectId) => navigate(`/projects/${projectId}`)} />
             )}
 
             {/* HELP */}

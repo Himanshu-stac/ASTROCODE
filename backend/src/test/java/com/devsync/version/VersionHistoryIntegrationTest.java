@@ -73,14 +73,17 @@ class VersionHistoryIntegrationTest {
         ), JsonNode.class).getBody();
         UUID projectId = UUID.fromString(project.path("id").asText());
 
-        postJson(owner.accessToken(), "/api/projects/" + projectId + "/members", Map.of(
-            "identifier", editor.user().username(),
-            "role", "EDITOR"
-        ), String.class);
-        postJson(owner.accessToken(), "/api/projects/" + projectId + "/members", Map.of(
-            "identifier", viewer.user().username(),
-            "role", "VIEWER"
-        ), String.class);
+        JsonNode editorInvite = postJson(owner.accessToken(), "/api/projects/" + projectId + "/invitations", Map.of(
+            "recipient", editor.user().username(),
+            "requestedRole", "EDITOR"
+        ), JsonNode.class).getBody();
+        postJson(editor.accessToken(), "/api/invitations/" + editorInvite.path("id").asText() + "/accept", Map.of(), String.class);
+
+        JsonNode viewerInvite = postJson(owner.accessToken(), "/api/projects/" + projectId + "/invitations", Map.of(
+            "recipient", viewer.user().username(),
+            "requestedRole", "VIEWER"
+        ), JsonNode.class).getBody();
+        postJson(viewer.accessToken(), "/api/invitations/" + viewerInvite.path("id").asText() + "/accept", Map.of(), String.class);
 
         JsonNode room = postJson(owner.accessToken(), "/api/rooms", Map.of(
             "projectId", projectId,

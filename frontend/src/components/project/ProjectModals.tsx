@@ -1,17 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  Clock,
   DoorOpen,
   Globe,
   Lock,
   Radio,
+  RefreshCw,
   Shield,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
-import { extractApiError } from '../../lib/api';
+import {
+  cancelCollaborationInvitation,
+  createProjectInvitation,
+  extractApiError,
+  fetchProjectInvitations,
+  resendCollaborationInvitation,
+} from '../../lib/api';
 import type {
+  CollaborationInvitation,
   ProjectMember,
   ProjectSummary,
   RoomDetail,
@@ -348,11 +358,8 @@ interface CollaboratorsModalProps {
   onClose: () => void;
   project: ProjectSummary;
   members: ProjectMember[];
-  onAddCollaborator: (payload: {
-    identifier: string;
-    role: 'EDITOR' | 'VIEWER';
-  }) => Promise<ProjectMember | null>;
   onRemoveCollaborator: (memberId: string) => Promise<boolean>;
+  onUpdateCollaboratorRole?: (memberId: string, role: 'EDITOR' | 'VIEWER') => Promise<ProjectMember | null>;
 }
 
 export function CollaboratorsModal({
@@ -360,38 +367,101 @@ export function CollaboratorsModal({
   onClose,
   project,
   members,
-  onAddCollaborator,
   onRemoveCollaborator,
+  onUpdateCollaboratorRole,
 }: CollaboratorsModalProps) {
   const isOwner = project.currentUserRole === 'OWNER';
-  const [identifier, setIdentifier] = useState('');
+  const [recipient, setRecipient] = useState('');
   const [role, setRole] = useState<'EDITOR' | 'VIEWER'>('EDITOR');
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingInvites, setLoadingInvites] = useState(false);
+  const [pendingInvitations, setPendingInvitations] = useState<CollaborationInvitation[]>([]);
+  const [busyInviteId, setBusyInviteId] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setIdentifier('');
-      setRole('EDITOR');
-      setError(null);
-    }
-  }, [open]);
+    if (!open) return;
+    setRecipient('');
+    setRole('EDITOR');
+    setMessage('');
+    setSuccessMsg(null);
+    setError(null);
+    if (!isOwner) return;
 
-  const handleAdd = async (e: FormEvent) => {
+    let active = true;
+    setLoadingInvites(true);
+    fetchProjectInvitations(project.id, { status: 'PENDING', page: 0, size: 25 })
+      .then((res) => {
+        if (active) setPendingInvitations(res.items);
+      })
+      .catch(() => {
+        // Ignore transient invitation list error while opening modal
+      })
+      .finally(() => {
+        if (active) setLoadingInvites(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open, isOwner, project.id]);
+
+  const handleInvite = async (e: FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim()) {
-      setError('Enter a collaborator username or email');
+    const trimmed = recipient.trim();
+    if (!trimmed) {
+      setError('Enter a recipient email address or username');
       return;
     }
     setLoading(true);
     setError(null);
+    setSuccessMsg(null);
     try {
-      await onAddCollaborator({ identifier: identifier.trim(), role });
-      setIdentifier('');
+      const created = await createProjectInvitation(project.id, {
+        recipient: trimmed,
+        requestedRole: role,
+        message: message.trim() || undefined,
+      });
+      setPendingInvitations((prev) => [created, ...prev.filter((inv) => inv.id !== created.id)]);
+      setRecipient('');
+      setMessage('');
+      setSuccessMsg(`Invitation sent to ${created.recipientEmail}. Project access requires acceptance.`);
     } catch (err) {
       setError(extractApiError(err).message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async (invitationId: string) => {
+    setBusyInviteId(invitationId);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const updated = await resendCollaborationInvitation(invitationId);
+      setPendingInvitations((prev) => prev.map((i) => (i.id === invitationId ? updated : i)));
+      setSuccessMsg(`Invitation resent to ${updated.recipientEmail}.`);
+    } catch (err) {
+      setError(extractApiError(err).message);
+    } finally {
+      setBusyInviteId(null);
+    }
+  };
+
+  const handleCancel = async (invitationId: string) => {
+    setBusyInviteId(invitationId);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await cancelCollaborationInvitation(invitationId);
+      setPendingInvitations((prev) => prev.filter((i) => i.id !== invitationId));
+      setSuccessMsg('Pending invitation cancelled.');
+    } catch (err) {
+      setError(extractApiError(err).message);
+    } finally {
+      setBusyInviteId(null);
     }
   };
 
@@ -409,9 +479,22 @@ export function CollaboratorsModal({
       open={open}
       onClose={onClose}
       title="Project Collaborators"
-      description={`Manage authorized members for ${project.name}`}
+      description={
+        isOwner
+          ? `Invite collaborators and manage active access for ${project.name}`
+          : `Active collaborators on ${project.name}`
+      }
     >
       <div className="space-y-5">
+        {successMsg && (
+          <div
+            role="status"
+            className="rounded-md border border-status-success/40 bg-status-success/10 p-3 text-xs text-status-success"
+          >
+            {successMsg}
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -423,21 +506,21 @@ export function CollaboratorsModal({
         )}
 
         {isOwner && (
-          <form onSubmit={handleAdd} className="space-y-3 rounded-md border border-border-subtle bg-canvas p-3">
+          <form onSubmit={handleInvite} className="space-y-3 rounded-md border border-border-subtle bg-canvas p-3">
             <p className="flex items-center gap-1.5 text-xs font-medium text-content-primary">
               <UserPlus className="h-3.5 w-3.5 text-accent-primary" />
-              Add Collaborator
+              Invite Collaborator
             </p>
             <div className="grid gap-2 sm:grid-cols-12">
-              <div className="sm:col-span-7">
+              <div className="sm:col-span-8">
                 <Input
-                  placeholder="Username or email"
-                  aria-label="Collaborator username or email"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="Email address or username"
+                  aria-label="Collaborator email or username"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
                 />
               </div>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-4">
                 <select
                   aria-label="Collaborator role"
                   value={role}
@@ -448,11 +531,17 @@ export function CollaboratorsModal({
                   <option value="VIEWER">VIEWER</option>
                 </select>
               </div>
-              <div className="sm:col-span-2">
-                <Button type="submit" size="sm" loading={loading} className="h-9 w-full">
-                  Add
-                </Button>
-              </div>
+            </div>
+            <Input
+              placeholder="Optional invitation message..."
+              aria-label="Optional invitation message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" loading={loading} leftIcon={<UserPlus className="h-3.5 w-3.5" />}>
+                Send Invitation
+              </Button>
             </div>
           </form>
         )}
@@ -460,9 +549,9 @@ export function CollaboratorsModal({
         <div className="space-y-2">
           <p className="flex items-center gap-1.5 text-xs font-medium text-content-secondary">
             <Users className="h-3.5 w-3.5" />
-            Members ({members.length})
+            Active Collaborators ({members.length})
           </p>
-          <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+          <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
             {members.map((member) => (
               <div
                 key={member.id}
@@ -477,18 +566,32 @@ export function CollaboratorsModal({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant={
-                      member.role === 'OWNER'
-                        ? 'accent'
-                        : member.role === 'EDITOR'
-                          ? 'cyan'
-                          : 'default'
-                    }
-                  >
-                    <Shield className="h-3 w-3" />
-                    {member.role}
-                  </Badge>
+                  {isOwner && member.role !== 'OWNER' && onUpdateCollaboratorRole ? (
+                    <select
+                      aria-label={`Role for ${member.username}`}
+                      value={member.role}
+                      onChange={(e) =>
+                        void onUpdateCollaboratorRole(member.id, e.target.value as 'EDITOR' | 'VIEWER')
+                      }
+                      className="h-7 rounded border border-border-subtle bg-surface px-2 text-[11px] text-content-primary"
+                    >
+                      <option value="EDITOR">EDITOR</option>
+                      <option value="VIEWER">VIEWER</option>
+                    </select>
+                  ) : (
+                    <Badge
+                      variant={
+                        member.role === 'OWNER'
+                          ? 'accent'
+                          : member.role === 'EDITOR'
+                            ? 'cyan'
+                            : 'default'
+                      }
+                    >
+                      <Shield className="h-3 w-3" />
+                      {member.role}
+                    </Badge>
+                  )}
                   {isOwner && member.role !== 'OWNER' && (
                     <button
                       type="button"
@@ -505,6 +608,66 @@ export function CollaboratorsModal({
             ))}
           </div>
         </div>
+
+        {isOwner && (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-content-secondary">
+              Pending Invitations ({pendingInvitations.length})
+            </p>
+            {loadingInvites ? (
+              <div className="h-12 animate-pulse rounded-md bg-canvas" />
+            ) : pendingInvitations.length === 0 ? (
+              <p className="rounded-md border border-dashed border-border-subtle px-3 py-3 text-xs text-content-muted">
+                No pending invitations.
+              </p>
+            ) : (
+              <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+                {pendingInvitations.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between rounded-md border border-border-subtle bg-canvas px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-xs font-medium text-content-primary">
+                          {inv.recipientUsername ? `@${inv.recipientUsername}` : inv.recipientEmail}
+                        </span>
+                        <Badge variant="default">{inv.requestedRole}</Badge>
+                        <Badge variant="accent">PENDING</Badge>
+                      </div>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-content-muted">
+                        <Clock className="h-2.5 w-2.5" />
+                        Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={busyInviteId === inv.id}
+                        onClick={() => void handleResend(inv.id)}
+                        title="Resend invitation"
+                        aria-label={`Resend invitation to ${inv.recipientEmail}`}
+                        className="rounded p-1 text-content-secondary hover:bg-panel hover:text-content-primary disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyInviteId === inv.id}
+                        onClick={() => void handleCancel(inv.id)}
+                        title="Cancel invitation"
+                        aria-label={`Cancel invitation to ${inv.recipientEmail}`}
+                        className="rounded p-1 text-content-secondary hover:bg-status-error/15 hover:text-status-error disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   );

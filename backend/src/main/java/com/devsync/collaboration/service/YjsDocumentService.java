@@ -330,6 +330,19 @@ public class YjsDocumentService {
         }
     }
 
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onUserSessionsRevoked(com.devsync.auth.event.UserSessionsRevokedEvent event) {
+        if (event == null || event.userId() == null) return;
+        for (DocumentRoom room : rooms.values()) {
+            for (WebSocketSession session : room.sessions) {
+                UUID sessionUserId = (UUID) session.getAttributes().get(ATTR_USER_ID);
+                if (event.userId().equals(sessionUserId)) {
+                    closeSessionSilently(session, CloseStatus.POLICY_VIOLATION.withReason("Session revoked"));
+                }
+            }
+        }
+    }
+
     @EventListener
     public void onRoomClosed(RoomClosedEvent event) {
         for (DocumentRoom room : rooms.values()) {

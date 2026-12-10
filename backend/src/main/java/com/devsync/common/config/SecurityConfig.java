@@ -25,15 +25,18 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final com.devsync.auth.security.EmailVerificationEnforcementFilter emailVerificationEnforcementFilter;
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
+        com.devsync.auth.security.EmailVerificationEnforcementFilter emailVerificationEnforcementFilter,
         RestAuthenticationEntryPoint authenticationEntryPoint,
         RestAccessDeniedHandler accessDeniedHandler
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.emailVerificationEnforcementFilter = emailVerificationEnforcementFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -59,15 +62,25 @@ public class SecurityConfig {
                     "/api/auth/login",
                     "/api/auth/refresh",
                     "/api/auth/logout",
+                    "/api/auth/verify-email",
+                    "/api/auth/verify-email/preview",
+                    "/api/auth/resend-verification",
+                    "/api/auth/verification-status",
+                    "/api/auth/forgot-password",
+                    "/api/auth/reset-password",
+                    "/api/auth/correct-email",
+                    "/api/dev/**",
                     "/ws/yjs/**",
                     "/ws/rooms/**",
-                    "/ws/interviews/**"
+                    "/ws/interviews/**",
+                    "/ws/notifications/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             )
             .httpBasic(AbstractHttpConfigurer::disable)
             .formLogin(AbstractHttpConfigurer::disable)
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(emailVerificationEnforcementFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

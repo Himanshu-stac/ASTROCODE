@@ -1,7 +1,6 @@
 package com.devsync.project.controller;
 
 import com.devsync.auth.security.DevSyncUserDetails;
-import com.devsync.project.dto.AddProjectMemberRequest;
 import com.devsync.project.dto.CreateProjectRequest;
 import com.devsync.project.dto.ProjectDetailResponse;
 import com.devsync.project.dto.ProjectMemberResponse;
@@ -85,14 +84,16 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.listMembers(projectId, principal.getId()));
     }
 
-    @PostMapping("/{projectId}/members")
-    public ResponseEntity<ProjectMemberResponse> addMember(
+    @org.springframework.web.bind.annotation.PatchMapping("/{projectId}/members/{memberId}/role")
+    public ResponseEntity<ProjectMemberResponse> updateMemberRole(
         @PathVariable UUID projectId,
+        @PathVariable UUID memberId,
         @AuthenticationPrincipal DevSyncUserDetails principal,
-        @Valid @RequestBody AddProjectMemberRequest request
+        @Valid @RequestBody com.devsync.project.dto.UpdateMemberRoleRequest request
     ) {
-        ProjectMemberResponse added = projectService.addMember(projectId, principal.getId(), request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(added);
+        return ResponseEntity.ok(
+            projectService.updateMemberRole(projectId, memberId, principal.getId(), request)
+        );
     }
 
     @DeleteMapping("/{projectId}/members/{memberId}")

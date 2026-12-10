@@ -191,6 +191,14 @@ describe('ASTROCODE Dashboard & File Explorer', () => {
     vi.spyOn(api, 'refreshSession').mockRejectedValue(new Error('No session'));
     vi.spyOn(api, 'fetchRooms').mockResolvedValue([]);
     vi.spyOn(api, 'fetchInterviews').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchNotifications').mockResolvedValue({
+      items: [],
+      unreadCount: 0,
+      page: 0,
+      size: 15,
+      totalItems: 0,
+      totalPages: 0,
+    });
     vi.spyOn(api, 'fetchExecutionHistory').mockResolvedValue([]);
     vi.spyOn(api, 'fetchAiStatus').mockResolvedValue({
       provider: 'mock',
@@ -418,21 +426,39 @@ describe('ASTROCODE Dashboard & File Explorer', () => {
 
     unmount();
 
-    // Now open as OWNER and add collaborator
+    // Now open as OWNER and send consent-based collaboration invitation
     useProjectStore.getState().resetProjectState();
     vi.spyOn(api, 'fetchProjectDetail').mockResolvedValueOnce({
       project: sampleProject,
       members: sampleMembers,
       files: polyglotFiles,
     });
-    const addMemberSpy = vi.spyOn(api, 'addProjectMember').mockResolvedValue({
-      id: 'm3',
-      userId: '33333333-3333-3333-3333-333333333333',
-      username: 'carol_dev',
-      email: 'carol@devsync.dev',
-      fullName: 'Carol Chen',
-      role: 'VIEWER',
-      joinedAt: '2026-12-02T01:30:00Z',
+    vi.spyOn(api, 'fetchProjectInvitations').mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 25,
+      totalItems: 0,
+      totalPages: 0,
+    });
+    const inviteSpy = vi.spyOn(api, 'createProjectInvitation').mockResolvedValue({
+      id: 'inv-1',
+      projectId: sampleProject.id,
+      projectName: sampleProject.name,
+      projectDescription: sampleProject.description,
+      inviterUserId: '11111111-1111-1111-1111-111111111111',
+      inviterUsername: 'alex_dev',
+      inviterFullName: 'Alex Mercer',
+      recipientUserId: '33333333-3333-3333-3333-333333333333',
+      recipientUsername: 'carol_dev',
+      recipientEmail: 'carol@astrocode.dev',
+      requestedRole: 'VIEWER',
+      status: 'PENDING',
+      message: 'Review code',
+      lastSentAt: '2026-12-02T01:30:00Z',
+      createdAt: '2026-12-02T01:30:00Z',
+      expiresAt: '2026-12-09T01:30:00Z',
+      respondedAt: null,
+      cancelledAt: null,
     });
 
     window.history.pushState({}, '', `/projects/${sampleProject.id}`);
@@ -443,20 +469,26 @@ describe('ASTROCODE Dashboard & File Explorer', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Collaborators \(2\)/i }));
-    fireEvent.change(screen.getByLabelText(/Collaborator username or email/i), {
+    fireEvent.change(screen.getByLabelText(/Collaborator email or username/i), {
       target: { value: 'carol_dev' },
     });
     fireEvent.change(screen.getByLabelText(/Collaborator role/i), {
       target: { value: 'VIEWER' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /^Add$/i }));
+    fireEvent.change(screen.getByLabelText(/Optional invitation message/i), {
+      target: { value: 'Review code' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send Invitation/i }));
 
     await waitFor(() => {
-      expect(addMemberSpy).toHaveBeenCalledWith(sampleProject.id, {
-        identifier: 'carol_dev',
-        role: 'VIEWER',
+      expect(inviteSpy).toHaveBeenCalledWith(sampleProject.id, {
+        recipient: 'carol_dev',
+        requestedRole: 'VIEWER',
+        message: 'Review code',
       });
-      expect(screen.getByText('Carol Chen')).toBeInTheDocument();
+      expect(screen.getByText(/Pending Invitations \(1\)/i)).toBeInTheDocument();
+      expect(screen.getByText('@carol_dev')).toBeInTheDocument();
+      expect(screen.getByText(/Active Collaborators \(2\)/i)).toBeInTheDocument();
     });
   });
 });

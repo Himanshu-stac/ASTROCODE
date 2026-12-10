@@ -39,6 +39,7 @@ public class YjsHandshakeInterceptor implements HandshakeInterceptor {
     private final ProjectAuthorizationService projectAuthorizationService;
     private final CodingRoomRepository codingRoomRepository;
     private final RoomMemberRepository roomMemberRepository;
+    private final com.devsync.email.service.EmailService emailService;
 
     public YjsHandshakeInterceptor(
         JwtService jwtService,
@@ -46,7 +47,8 @@ public class YjsHandshakeInterceptor implements HandshakeInterceptor {
         ProjectFileRepository projectFileRepository,
         ProjectAuthorizationService projectAuthorizationService,
         CodingRoomRepository codingRoomRepository,
-        RoomMemberRepository roomMemberRepository
+        RoomMemberRepository roomMemberRepository,
+        com.devsync.email.service.EmailService emailService
     ) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
@@ -54,6 +56,7 @@ public class YjsHandshakeInterceptor implements HandshakeInterceptor {
         this.projectAuthorizationService = projectAuthorizationService;
         this.codingRoomRepository = codingRoomRepository;
         this.roomMemberRepository = roomMemberRepository;
+        this.emailService = emailService;
     }
 
     @Override
@@ -76,9 +79,11 @@ public class YjsHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
+        io.jsonwebtoken.Claims claims;
         UUID userId;
         try {
-            userId = jwtService.extractUserId(token);
+            claims = jwtService.parseAndValidate(token);
+            userId = jwtService.extractUserId(claims);
         } catch (JwtException | IllegalArgumentException ex) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
@@ -92,8 +97,12 @@ public class YjsHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
-        if (!userDetails.isEnabled()) {
+        if (!userDetails.isEnabled() || !jwtService.isTokenVersionCurrent(claims, userDetails.getTokenVersion())) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
+        if (emailService.isVerificationEnforced() && userDetails.requiresVerification()) {
+            response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
 

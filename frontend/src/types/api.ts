@@ -23,15 +23,20 @@ export interface UserProfile {
   bio: string | null;
   avatarUrl: string | null;
   roles: string[];
+  emailVerified?: boolean;
+  verificationRequired?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface AuthResponse {
-  accessToken: string;
-  tokenType: string;
+  accessToken: string | null;
+  tokenType: string | null;
   expiresIn: number;
   user: UserProfile;
+  verificationRequired?: boolean;
+  maskedEmail?: string | null;
+  message?: string | null;
 }
 
 export interface RegisterPayload {
@@ -864,4 +869,105 @@ export interface SubmitInterviewSolutionPayload {
   compileOutput?: string;
   executionTime?: string;
   memoryUsageKb?: number;
+}
+
+export interface AuthActionResponse {
+  success: boolean;
+  message: string;
+  maskedEmail?: string | null;
+  cooldownSeconds: number;
+}
+
+export interface VerificationPreviewResponse {
+  valid: boolean;
+  expired: boolean;
+  alreadyUsed: boolean;
+  maskedEmail: string | null;
+  username: string | null;
+  message: string;
+}
+
+export interface VerificationStatusResponse {
+  emailVerified: boolean;
+  verificationRequired: boolean;
+  verificationEnforced: boolean;
+  emailDeliveryEnabled: boolean;
+  maskedEmail: string | null;
+  cooldownRemainingSeconds: number;
+}
+
+export type CollaborationInvitationStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export interface CollaborationInvitation {
+  id: string;
+  projectId: string;
+  projectName: string;
+  projectDescription: string | null;
+  inviterUserId: string;
+  inviterUsername: string;
+  inviterFullName: string;
+  recipientUserId: string | null;
+  recipientUsername: string | null;
+  recipientEmail: string;
+  requestedRole: ProjectRole;
+  status: CollaborationInvitationStatus;
+  message: string | null;
+  lastSentAt: string;
+  createdAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface InvitationPageResponse {
+  items: CollaborationInvitation[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface CreateCollaborationInvitationPayload {
+  recipient: string;
+  requestedRole: 'EDITOR' | 'VIEWER';
+  message?: string;
+}
+
+export type NotificationType =
+  | 'COLLABORATION_INVITATION_RECEIVED'
+  | 'COLLABORATION_INVITATION_ACCEPTED'
+  | 'COLLABORATION_INVITATION_DECLINED'
+  | 'COLLABORATION_INVITATION_CANCELLED'
+  | 'COLLABORATION_INVITATION_EXPIRED'
+  | 'PROJECT_ROLE_CHANGED'
+  | 'PROJECT_ACCESS_REMOVED'
+  | 'EMAIL_VERIFIED'
+  | 'PASSWORD_CHANGED'
+  | 'SECURITY_ALERT';
+
+export interface UserNotification {
+  id: string;
+  recipientUserId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  relatedProjectId: string | null;
+  relatedInvitationId: string | null;
+  read: boolean;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationPageResponse {
+  items: UserNotification[];
+  unreadCount: number;
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
 }

@@ -8,7 +8,8 @@ ASTROCODE is a full-stack browser IDE and technical interview workspace built wi
 
 ## Core Capabilities
 
-- **Authentication & RBAC**: JWT access tokens (in memory) + SHA-256 hashed HTTP-only refresh cookies (`devsync_refresh`), BCrypt password hashing, profile management, and role-based access enforcement (`OWNER`, `EDITOR`, `VIEWER`, `INTERVIEWER`, `CANDIDATE`).
+- **Authentication & RBAC**: JWT access tokens (in memory) + SHA-256 hashed HTTP-only refresh cookies (`devsync_refresh`), BCrypt password hashing, transactional email verification & password recovery (`Brevo` HTTPS REST API + encrypted PostgreSQL email outbox), `token_version` session revocation, profile management, and role-based access enforcement (`OWNER`, `EDITOR`, `VIEWER`, `INTERVIEWER`, `CANDIDATE`).
+- **Consent-Based Collaboration Invitations & Real-Time Notifications**: Explicit owner-initiated collaboration invitations (`PENDING` -> `ACCEPTED` / `DECLINED` / `EXPIRED` / `CANCELLED`, supporting both registered users and unregistered emails with post-verification matching), persisted notifications (`notifications`), and live WebSocket delivery via `/ws/notifications`.
 - **Project & File Workspace**: Nested folder/file tree, multi-language starter templates (Java, Python, C, C++, JavaScript, TypeScript, JSON, Markdown), multi-tab Monaco IDE, live search, diagnostics, themes, and auto-save.
 - **CRDT Real-Time Collaboration**: Conflict-free multi-user editing via Yjs + `/ws/yjs/{fileId}`, live remote cursors/selections (`y-protocols/awareness`), debounced binary snapshot compaction (`document_updates`), and automatic WebSocket reconnection.
 - **Coding Rooms, Chat & WebRTC Audio/Video**: Invite-only coding rooms (`/ws/rooms/{roomId}`), persistent chat, typing indicators, WebRTC offer/answer/ICE signaling with STUN/TURN configuration, screen sharing, and SFU readiness metadata (`MediaTransportAdapter` / LiveKit config).
@@ -22,7 +23,7 @@ ASTROCODE is a full-stack browser IDE and technical interview workspace built wi
 
 ## Tech Stack
 
-- **Backend**: Java 21 bytecode (`--release 21`), Spring Boot 3.5.7, Spring Security, Spring Data JPA, Flyway (`V1`–`V10`), PostgreSQL 16
+- **Backend**: Java 21 bytecode (`--release 21`), Spring Boot 3.5.7, Spring Security, Spring Data JPA, Flyway (`V1`–`V13`), PostgreSQL 16, Brevo Transactional Email HTTPS API (`OutboxEmailService`)
 - **Frontend**: React 19, TypeScript 5, Vite 6, Tailwind CSS, Zustand, Monaco Editor, Yjs / `y-monaco` / `y-websocket`, WebRTC
 - **Testing**: JUnit 5, Mockito, Spring Boot Test (`TestRestTemplate`, WebSocket clients), Vitest, React Testing Library, Playwright
 

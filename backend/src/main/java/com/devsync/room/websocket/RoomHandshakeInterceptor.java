@@ -28,17 +28,20 @@ public class RoomHandshakeInterceptor implements HandshakeInterceptor {
     private final DevSyncUserDetailsService userDetailsService;
     private final CodingRoomRepository roomRepository;
     private final RoomMemberRepository roomMemberRepository;
+    private final com.devsync.email.service.EmailService emailService;
 
     public RoomHandshakeInterceptor(
         JwtService jwtService,
         DevSyncUserDetailsService userDetailsService,
         CodingRoomRepository roomRepository,
-        RoomMemberRepository roomMemberRepository
+        RoomMemberRepository roomMemberRepository,
+        com.devsync.email.service.EmailService emailService
     ) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
         this.roomRepository = roomRepository;
         this.roomMemberRepository = roomMemberRepository;
+        this.emailService = emailService;
     }
 
     @Override
@@ -61,9 +64,11 @@ public class RoomHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
+        io.jsonwebtoken.Claims claims;
         UUID userId;
         try {
-            userId = jwtService.extractUserId(token);
+            claims = jwtService.parseAndValidate(token);
+            userId = jwtService.extractUserId(claims);
         } catch (JwtException | IllegalArgumentException ex) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
@@ -77,8 +82,12 @@ public class RoomHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
-        if (!userDetails.isEnabled()) {
+        if (!userDetails.isEnabled() || !jwtService.isTokenVersionCurrent(claims, userDetails.getTokenVersion())) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
+        if (emailService.isVerificationEnforced() && userDetails.requiresVerification()) {
+            response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
 

@@ -100,3 +100,48 @@ ASTROCODE includes ready-to-use Blueprint and Edge configs: [render.yaml](file:/
    - `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=None` *(or use the `/api/*` proxy rule in `netlify.toml` with `VITE_API_BASE_URL=/api` and `COOKIE_SAME_SITE=Lax` so Safari ITP never blocks refresh cookies)*
    - Update `GITHUB_REDIRECT_URI=https://<your-site>.netlify.app/github/callback` (if using GitHub OAuth)
 2. Trigger a manual deploy on Render (and clear-cache redeploy on Netlify if you changed `VITE_*` vars).
+
+---
+
+## 9. Transactional Email (Brevo) & Safe Verification Rollout
+
+ASTROCODE sends transactional emails strictly over HTTPS via **Brevo's REST API** (avoiding outbound SMTP port restrictions on Render's free tier) backed by an encrypted PostgreSQL outbox (`email_outbox`).
+
+### Environment Variables Reference
+| Variable | Default | Purpose |
+|---|---|---|
+| `EMAIL_ENABLED` | `false` | Master toggle for outbox queueing & dispatch |
+| `EMAIL_PROVIDER` | `mock` (`brevo` on Render) | Active provider implementation (`brevo` \| `mock`) |
+| `BREVO_API_KEY` | *(empty — Render secret)* | Brevo transactional API key (backend-only) |
+| `EMAIL_FROM_NAME` | `ASTROCODE` | Verified sender display name |
+| `EMAIL_FROM_ADDRESS` | *(empty — Render env)* | Verified Brevo sender email address |
+| `APP_FRONTEND_URL` | `https://astrocodee.netlify.app` | Trusted origin used inside email action links |
+| `EMAIL_VERIFICATION_REQUIRED` | `false` | Enforces mandatory verification before protected REST/WS access |
+| `EMAIL_VERIFICATION_EXPIRY_HOURS` | `24` | Verification link TTL |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` | `60` | Minimum wait between verification resends |
+| `PASSWORD_RESET_EXPIRY_MINUTES` | `30` | Password reset link TTL |
+| `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS` | `60` | Minimum wait between reset requests |
+| `COLLABORATION_INVITE_EXPIRY_DAYS` | `7` | Project invitation TTL |
+| `COLLABORATION_INVITE_RESEND_COOLDOWN_SECONDS` | `60` | Minimum wait between invitation resends |
+| `EMAIL_DAILY_LIMIT` | `300` | Daily free-tier ceiling (reserves 20% headroom for critical auth emails) |
+| `EMAIL_MAX_RETRIES` | `3` | Maximum bounded retry attempts on 429/5xx/timeouts |
+| `EMAIL_OUTBOX_ENABLED` | `true` | Persists outbound jobs in `email_outbox` for restart recovery |
+| `EMAIL_OUTBOX_ENCRYPTION_KEY` | *(empty — Render secret)* | Dedicated 32-char/base64 secret for AES-256-GCM outbox payloads |
+| `NOTIFICATIONS_ENABLED` | `true` | Enables persistent in-app notifications & `/ws/notifications` |
+
+### Staged Production Rollout Procedure (Do NOT Skip Stages)
+1. **Provision Brevo (Free Tier)**:
+   - Create a free Brevo account -> **Transactional -> Settings / Senders & IP -> Senders** -> add and verify your sender email address (and domain SPF/DKIM records if using a custom domain).
+   - Go to **SMTP & API -> API Keys** -> **Generate a new API key**.
+2. **Configure Render Backend Environment (`astrocode-backend`)**:
+   - Set `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME=ASTROCODE`, `APP_FRONTEND_URL=https://astrocodee.netlify.app`.
+   - Generate an independent 32+ byte secret (`openssl rand -base64 32`) for `EMAIL_OUTBOX_ENCRYPTION_KEY`.
+   - Ensure `EMAIL_PROVIDER=brevo`. Keep `EMAIL_VERIFICATION_REQUIRED=false` initially.
+3. **Stage D — Controlled Real Email Testing**:
+   - Set `EMAIL_ENABLED=true` and `EMAIL_VERIFICATION_REQUIRED=false`. Redeploy Render.
+   - Verify Flyway migrations `V12` and `V13` complete cleanly via `GET /api/health`.
+   - Test registration verification links, password reset emails, and collaboration invitation emails end-to-end; verify inbox arrival and Netlify deep links work without auto-consuming tokens.
+4. **Stage E — Mandatory Verification Enforcement**:
+   - Confirm existing legacy accounts in `users` (`verification_required = FALSE` set automatically by `V12`) can still sign in cleanly and voluntarily verify via `/profile`.
+   - Flip `EMAIL_VERIFICATION_REQUIRED=true` in Render and redeploy. Verify new unverified registrations cannot call `/api/projects` or `/ws/*` until confirmed, while verified accounts & consent-based invitations work smoothly.
+5. **Never commit actual API keys, passwords, or `.env` files to GitHub, and keep paid Brevo add-ons disabled.**

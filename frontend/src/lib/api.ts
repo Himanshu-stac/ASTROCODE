@@ -1,6 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type {
-  AddProjectMemberPayload,
   AddRoomMemberPayload,
   AiActionType,
   AiChatPayload,
@@ -107,7 +106,17 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
-const AUTH_BYPASS_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+const AUTH_BYPASS_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/correct-email',
+];
 
 apiClient.interceptors.response.use(
   (response) => response,
@@ -160,17 +169,25 @@ apiClient.interceptors.response.use(
 export function extractApiError(error: unknown): {
   message: string;
   fieldErrors: Record<string, string>;
+  code?: string;
+  maskedEmail?: string;
+  status?: number;
 } {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data as Partial<ApiErrorResponse> | undefined;
+    const data = error.response?.data as
+      | (Partial<ApiErrorResponse> & { code?: string; maskedEmail?: string })
+      | undefined;
     if (data?.message) {
       return {
         message: data.message,
         fieldErrors: data.fieldErrors ?? {},
+        code: data.code,
+        maskedEmail: data.maskedEmail,
+        status: error.response?.status,
       };
     }
     if (error.message) {
-      return { message: error.message, fieldErrors: {} };
+      return { message: error.message, fieldErrors: {}, status: error.response?.status };
     }
   }
   if (error instanceof Error) {
@@ -246,11 +263,15 @@ export async function fetchProjectMembers(projectId: string): Promise<ProjectMem
   return data;
 }
 
-export async function addProjectMember(
+export async function updateProjectMemberRole(
   projectId: string,
-  payload: AddProjectMemberPayload,
+  memberId: string,
+  role: 'EDITOR' | 'VIEWER',
 ): Promise<ProjectMember> {
-  const { data } = await apiClient.post<ProjectMember>(`/projects/${projectId}/members`, payload);
+  const { data } = await apiClient.patch<ProjectMember>(
+    `/projects/${projectId}/members/${memberId}/role`,
+    { role },
+  );
   return data;
 }
 
@@ -1025,6 +1046,189 @@ export async function sendInterviewAiAssist(
     { timeout: 35000 },
   );
   return data;
+}
+
+export async function previewVerificationToken(token: string) {
+  const { data } = await apiClient.get<import('../types/api').VerificationPreviewResponse>(
+    '/auth/verify-email/preview',
+    { params: { token } },
+  );
+  return data;
+}
+
+export async function verifyEmailAddress(payload: {
+  token: string;
+  password?: string;
+  newPassword?: string;
+}) {
+  const { data } = await apiClient.post<import('../types/api').AuthActionResponse>(
+    '/auth/verify-email',
+    payload,
+  );
+  return data;
+}
+
+export async function resendVerificationEmail(email: string) {
+  const { data } = await apiClient.post<import('../types/api').AuthActionResponse>(
+    '/auth/resend-verification',
+    { email },
+  );
+  return data;
+}
+
+export async function fetchVerificationStatus() {
+  const { data } = await apiClient.get<import('../types/api').VerificationStatusResponse>(
+    '/auth/verification-status',
+  );
+  return data;
+}
+
+export async function correctUnverifiedEmail(payload: {
+  identifier: string;
+  password: string;
+  newEmail: string;
+}) {
+  const { data } = await apiClient.post<import('../types/api').AuthActionResponse>(
+    '/auth/correct-email',
+    payload,
+  );
+  return data;
+}
+
+export async function forgotPasswordRequest(email: string) {
+  const { data } = await apiClient.post<import('../types/api').AuthActionResponse>(
+    '/auth/forgot-password',
+    { email },
+  );
+  return data;
+}
+
+export async function resetPasswordRequest(payload: {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+}) {
+  const { data } = await apiClient.post<import('../types/api').AuthActionResponse>(
+    '/auth/reset-password',
+    payload,
+  );
+  return data;
+}
+
+export async function createProjectInvitation(
+  projectId: string,
+  payload: import('../types/api').CreateCollaborationInvitationPayload,
+) {
+  const { data } = await apiClient.post<import('../types/api').CollaborationInvitation>(
+    `/projects/${projectId}/invitations`,
+    payload,
+  );
+  return data;
+}
+
+export async function fetchProjectInvitations(
+  projectId: string,
+  params?: { status?: import('../types/api').CollaborationInvitationStatus; page?: number; size?: number },
+) {
+  const { data } = await apiClient.get<import('../types/api').InvitationPageResponse>(
+    `/projects/${projectId}/invitations`,
+    { params },
+  );
+  return data;
+}
+
+export async function fetchReceivedInvitations(params?: {
+  status?: import('../types/api').CollaborationInvitationStatus;
+  search?: string;
+  page?: number;
+  size?: number;
+}) {
+  const { data } = await apiClient.get<import('../types/api').InvitationPageResponse>(
+    '/invitations/received',
+    { params },
+  );
+  return data;
+}
+
+export async function fetchSentInvitations(params?: {
+  status?: import('../types/api').CollaborationInvitationStatus;
+  search?: string;
+  page?: number;
+  size?: number;
+}) {
+  const { data } = await apiClient.get<import('../types/api').InvitationPageResponse>(
+    '/invitations/sent',
+    { params },
+  );
+  return data;
+}
+
+export async function fetchCollaborationInvitation(invitationId: string) {
+  const { data } = await apiClient.get<import('../types/api').CollaborationInvitation>(
+    `/invitations/${invitationId}`,
+  );
+  return data;
+}
+
+export async function acceptCollaborationInvitation(invitationId: string) {
+  const { data } = await apiClient.post<ProjectMember>(
+    `/invitations/${invitationId}/accept`,
+  );
+  return data;
+}
+
+export async function declineCollaborationInvitation(invitationId: string) {
+  const { data } = await apiClient.post<import('../types/api').CollaborationInvitation>(
+    `/invitations/${invitationId}/decline`,
+  );
+  return data;
+}
+
+export async function cancelCollaborationInvitation(invitationId: string) {
+  const { data } = await apiClient.post<import('../types/api').CollaborationInvitation>(
+    `/invitations/${invitationId}/cancel`,
+  );
+  return data;
+}
+
+export async function resendCollaborationInvitation(invitationId: string) {
+  const { data } = await apiClient.post<import('../types/api').CollaborationInvitation>(
+    `/invitations/${invitationId}/resend`,
+  );
+  return data;
+}
+
+export async function fetchNotifications(params?: {
+  page?: number;
+  size?: number;
+  unreadOnly?: boolean;
+}) {
+  const { data } = await apiClient.get<import('../types/api').NotificationPageResponse>(
+    '/notifications',
+    { params },
+  );
+  return data;
+}
+
+export async function fetchUnreadNotificationCount() {
+  const { data } = await apiClient.get<{ unreadCount: number }>('/notifications/unread-count');
+  return data.unreadCount;
+}
+
+export async function markNotificationRead(notificationId: string) {
+  const { data } = await apiClient.patch<import('../types/api').UserNotification>(
+    `/notifications/${notificationId}/read`,
+  );
+  return data;
+}
+
+export async function markAllNotificationsRead() {
+  const { data } = await apiClient.patch<{ unreadCount: number }>('/notifications/read-all');
+  return data.unreadCount;
+}
+
+export async function deleteNotificationItem(notificationId: string) {
+  await apiClient.delete(`/notifications/${notificationId}`);
 }
 
 export type { AiActionType };

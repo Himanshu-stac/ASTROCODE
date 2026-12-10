@@ -10,7 +10,8 @@ import com.devsync.collaboration.dto.DocumentMetaResponse;
 import com.devsync.collaboration.dto.SeedClaimResponse;
 import com.devsync.collaboration.repository.DocumentUpdateRepository;
 import com.devsync.collaboration.service.Lib0Codec;
-import com.devsync.project.dto.AddProjectMemberRequest;
+import com.devsync.invitation.dto.CreateInvitationRequest;
+import com.devsync.invitation.dto.InvitationResponse;
 import com.devsync.project.dto.CreateProjectRequest;
 import com.devsync.project.dto.ProjectDetailResponse;
 import com.devsync.project.dto.ProjectResponse;
@@ -59,8 +60,8 @@ class CollaborationIntegrationTest {
         String outsiderToken = registerUser("ws_outsider_" + suffix, "ws_outsider_" + suffix + "@devsync.dev", "WS Outsider");
 
         ProjectResponse project = createProject(ownerToken, "Realtime Lab " + suffix);
-        addMember(ownerToken, project.id(), "ws_editor_" + suffix, ProjectRole.EDITOR);
-        addMember(ownerToken, project.id(), "ws_viewer_" + suffix, ProjectRole.VIEWER);
+        addMember(ownerToken, project.id(), editorToken, "ws_editor_" + suffix, ProjectRole.EDITOR);
+        addMember(ownerToken, project.id(), viewerToken, "ws_viewer_" + suffix, ProjectRole.VIEWER);
 
         ProjectDetailResponse detail = getProjectDetail(ownerToken, project.id());
         UUID fileId = detail.files().stream()
@@ -228,16 +229,22 @@ class CollaborationIntegrationTest {
         return postForObject(token, "/api/projects", new CreateProjectRequest(name, "Collab", "java"), ProjectResponse.class);
     }
 
-    private void addMember(String token, UUID projectId, String identifier, ProjectRole role) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        ResponseEntity<String> res = restTemplate.exchange(
-            "/api/projects/" + projectId + "/members",
+    private void addMember(String ownerToken, UUID projectId, String recipientToken, String identifier, ProjectRole role) {
+        InvitationResponse invite = postForObject(
+            ownerToken,
+            "/api/projects/" + projectId + "/invitations",
+            new CreateInvitationRequest(identifier, role, null),
+            InvitationResponse.class
+        );
+        HttpHeaders recipientHeaders = new HttpHeaders();
+        recipientHeaders.setBearerAuth(recipientToken);
+        ResponseEntity<String> acceptRes = restTemplate.exchange(
+            "/api/invitations/" + invite.id() + "/accept",
             HttpMethod.POST,
-            new HttpEntity<>(new AddProjectMemberRequest(identifier, role), headers),
+            new HttpEntity<>(recipientHeaders),
             String.class
         );
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(acceptRes.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     private ProjectDetailResponse getProjectDetail(String token, UUID projectId) {

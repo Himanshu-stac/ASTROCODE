@@ -54,10 +54,35 @@ public class JwtService {
             .claim("username", user.getUsername())
             .claim("email", user.getEmail())
             .claim("roles", roles)
+            .claim("tokenVersion", user.getTokenVersion())
             .issuedAt(now)
             .expiration(expiry)
             .signWith(signingKey)
             .compact();
+    }
+
+    public Claims parseAndValidate(String token) {
+        return Jwts.parser()
+            .verifyWith(signingKey)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+    }
+
+    public UUID extractUserId(Claims claims) {
+        return UUID.fromString(claims.getSubject());
+    }
+
+    public long extractTokenVersion(Claims claims) {
+        Object value = claims.get("tokenVersion");
+        if (value instanceof Number num) {
+            return num.longValue();
+        }
+        return 0L;
+    }
+
+    public boolean isTokenVersionCurrent(Claims claims, long currentTokenVersion) {
+        return extractTokenVersion(claims) == currentTokenVersion;
     }
 
     public Claims parseClaims(String token) {

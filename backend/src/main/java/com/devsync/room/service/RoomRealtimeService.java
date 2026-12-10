@@ -145,6 +145,21 @@ public class RoomRealtimeService {
         disconnectUser(roomId, userId, new CloseStatus(4403, "Removed from coding room"));
     }
 
+    @org.springframework.transaction.event.TransactionalEventListener(
+        phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT,
+        fallbackExecution = true
+    )
+    public void onUserSessionsRevoked(com.devsync.auth.event.UserSessionsRevokedEvent event) {
+        if (event == null || event.userId() == null) return;
+        for (Set<WebSocketSession> sessions : roomSessions.values()) {
+            for (WebSocketSession session : sessions) {
+                if (event.userId().equals(session.getAttributes().get(ATTR_USER_ID))) {
+                    closeSilently(session, CloseStatus.POLICY_VIOLATION.withReason("Session revoked"));
+                }
+            }
+        }
+    }
+
     public void disconnectUser(UUID roomId, UUID userId, CloseStatus status) {
         Set<WebSocketSession> sessions = roomSessions.get(roomId);
         if (sessions == null) return;

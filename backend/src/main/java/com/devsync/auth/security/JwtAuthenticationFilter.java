@@ -50,10 +50,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            UUID userId = jwtService.extractUserId(token);
+            var claims = jwtService.parseAndValidate(token);
+            UUID userId = jwtService.extractUserId(claims);
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
                 DevSyncUserDetails userDetails = userDetailsService.loadUserById(userId);
-                if (userDetails.isEnabled()) {
+                if (userDetails.isEnabled()
+                    && jwtService.isTokenVersionCurrent(claims, userDetails.getTokenVersion())) {
                     UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
                             userDetails,

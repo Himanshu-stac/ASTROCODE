@@ -26,17 +26,20 @@ public class InterviewHandshakeInterceptor implements HandshakeInterceptor {
     private final DevSyncUserDetailsService userDetailsService;
     private final InterviewSessionRepository sessionRepository;
     private final InterviewParticipantRepository participantRepository;
+    private final com.devsync.email.service.EmailService emailService;
 
     public InterviewHandshakeInterceptor(
         JwtService jwtService,
         DevSyncUserDetailsService userDetailsService,
         InterviewSessionRepository sessionRepository,
-        InterviewParticipantRepository participantRepository
+        InterviewParticipantRepository participantRepository,
+        com.devsync.email.service.EmailService emailService
     ) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
+        this.emailService = emailService;
     }
 
     @Override
@@ -59,9 +62,11 @@ public class InterviewHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
+        io.jsonwebtoken.Claims claims;
         UUID userId;
         try {
-            userId = jwtService.extractUserId(token);
+            claims = jwtService.parseAndValidate(token);
+            userId = jwtService.extractUserId(claims);
         } catch (JwtException | IllegalArgumentException ex) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
@@ -75,8 +80,12 @@ public class InterviewHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
 
-        if (!userDetails.isEnabled()) {
+        if (!userDetails.isEnabled() || !jwtService.isTokenVersionCurrent(claims, userDetails.getTokenVersion())) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
+        if (emailService.isVerificationEnforced() && userDetails.requiresVerification()) {
+            response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
 

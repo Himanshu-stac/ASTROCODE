@@ -41,6 +41,9 @@ export function LoginPage() {
     return Object.keys(next).length === 0;
   };
 
+  const errorCode = useAuthStore((s) => s.errorCode);
+  const pendingVerification = useAuthStore((s) => s.pendingVerification);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
@@ -71,10 +74,26 @@ export function LoginPage() {
               {error && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-md border border-status-error/40 bg-status-error/10 p-3 text-xs text-status-error"
+                  className="space-y-2 rounded-md border border-status-error/40 bg-status-error/10 p-3 text-xs text-status-error"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                  {errorCode === 'EMAIL_VERIFICATION_REQUIRED' && (
+                    <div className="pl-6">
+                      <Link
+                        to="/check-email"
+                        state={{
+                          email: identifier.includes('@') ? identifier.trim() : undefined,
+                          maskedEmail: pendingVerification?.maskedEmail,
+                        }}
+                        className="font-semibold text-accent-primary underline"
+                      >
+                        Resend verification email
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -108,6 +127,15 @@ export function LoginPage() {
                   </button>
                 }
               />
+
+              <div className="flex justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-medium text-accent-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
 
               <Button type="submit" loading={loading} className="w-full">
                 Sign In
